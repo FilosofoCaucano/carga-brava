@@ -1,0 +1,12 @@
+# Godot
+.godot/
+*.translation
+
+# Exports and signing keys never go to the repository
+/build/
+*.apk
+*.aab
+*.idsig
+*.keystore
+*.jks
+export_credentials.cfg

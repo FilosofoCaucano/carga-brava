@@ -1,0 +1,18 @@
+class_name RoadSegment
+extends RefCounted
+## Metadata of one road. Its samples live in the RoadNetwork arrays, starting at `offset`.
+
+var index := 0
+var a := ""
+var b := ""
+var title := ""
+var town := false
+var dirt := false
+var no_cars := false
+var rail_chance := 0.0
+var half_width := RoadData.LANE_HALF_WIDTH
+var length := 0.0
+var count := 0        ## Number of intervals (samples = count + 1).
+var step := 0.0       ## Metres between samples.
+var offset := 0
+var max_grade := 0.0
