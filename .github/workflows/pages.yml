@@ -1,0 +1,52 @@
+name: web
+
+# Exports the web build and publishes it to GitHub Pages.
+on:
+  push:
+    tags: ["v*"]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: true
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    env:
+      GODOT: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot and the web template
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT"
+          editor="Godot_v${GODOT}_linux.x86_64.zip"
+          templates="Godot_v${GODOT}_export_templates.tpz"
+          curl -sSfLO "$base/$editor" & curl -sSfLO "$base/$templates" & wait
+          curl -sSfL "$base/SHA512-SUMS.txt" | grep -E "  ($editor|$templates)$" | sha512sum -c -
+          unzip -q "$editor" && mv "Godot_v${GODOT}_linux.x86_64" godot
+          dir="$HOME/.local/share/godot/export_templates/${GODOT/-/.}"
+          mkdir -p "$dir"
+          unzip -q -j "$templates" "templates/web_nothreads_release.zip" "templates/web_nothreads_debug.zip" "templates/version.txt" -d "$dir"
+          rm "$editor" "$templates"
+      - name: Export
+        run: |
+          mkdir -p build/web
+          ./godot --headless --path . --import
+          ./godot --headless --path . --export-release Web build/web/index.html
+          test -s build/web/index.wasm && test -s build/web/index.pck
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: build/web
+      - id: deploy
+        uses: actions/deploy-pages@v4
