@@ -1,0 +1,303 @@
+class_name Screens
+extends Control
+## Menu, map, workshop, pause and result screens. They only read the game and call its actions.
+
+var game: Node                 ## The Game node.
+var map := MapView.new()
+
+var _current := ""
+
+
+func setup(owner_game: Node) -> void:
+	game = owner_game
+	theme = UiKit.theme()
+	set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+func current() -> String:
+	return _current
+
+
+func close() -> void:
+	_current = ""
+	for c in get_children():
+		if c == map:
+			continue
+		c.queue_free()
+	if map.get_parent():
+		map.get_parent().remove_child(map)
+
+
+func _notification(what: int) -> void:
+	if what == NOTIFICATION_PREDELETE and is_instance_valid(map) and map.get_parent() == null:
+		map.free()
+
+
+func _shade(alpha := 0.55) -> void:
+	var dim := ColorRect.new()
+	dim.color = Color(0.03, 0.05, 0.06, alpha)
+	dim.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(dim)
+
+
+func _card(width: float) -> VBoxContainer:
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var panel := PanelContainer.new()
+	panel.custom_minimum_size.x = width
+	panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.INK_SOLID, 20, 26))
+	center.add_child(panel)
+	var col := UiKit.column(14)
+	panel.add_child(col)
+	return col
+
+
+func _focus_first(root: Node) -> void:
+	var b := root.find_children("*", "Button", true, false)
+	if b and not DisplayServer.is_touchscreen_available():
+		(b[0] as Button).grab_focus.call_deferred()
+
+
+func show_loading() -> ProgressBar:
+	close()
+	_current = "loading"
+	var back := ColorRect.new()
+	back.color = UiKit.INK_SOLID
+	back.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(back)
+	var center := CenterContainer.new()
+	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	add_child(center)
+	var col := UiKit.column(18)
+	center.add_child(col)
+	var title := UiKit.label("Carga Brava", 72, 900, UiKit.YELLOW)
+	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(title)
+	var bar := ProgressBar.new()
+	bar.custom_minimum_size = Vector2(420, 14)
+	bar.show_percentage = false
+	bar.max_value = 1.0
+	bar.add_theme_stylebox_override("background", UiKit.box(UiKit.CARD, 7, 0))
+	bar.add_theme_stylebox_override("fill", UiKit.box(UiKit.YELLOW, 7, 0))
+	col.add_child(bar)
+	var note := UiKit.label(tr("loading"), 22, 500, UiKit.MUTED)
+	note.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	col.add_child(note)
+	return bar
+
+
+func show_home() -> void:
+	close()
+	_current = "home"
+	var side := UiKit.column(16)
+	side.set_anchors_and_offsets_preset(Control.PRESET_LEFT_WIDE)
+	side.offset_left = 70
+	side.offset_right = 500
+	side.alignment = BoxContainer.ALIGNMENT_CENTER
+	add_child(side)
+	var title := UiKit.label("Carga\nBrava", 104, 900)
+	title.add_theme_constant_override("line_spacing", -34)
+	title.add_theme_constant_override("outline_size", 14)
+	title.add_theme_color_override("font_outline_color", UiKit.INK_SOLID)
+	side.add_child(title)
+	var sub := UiKit.label(tr("subtitle"), 23, 700)
+	sub.add_theme_constant_override("outline_size", 8)
+	sub.add_theme_color_override("font_outline_color", UiKit.INK_SOLID)
+	side.add_child(sub)
+	var go := UiKit.button(tr("continue" if game.has_progress() else "drive"), game.play, true)
+	go.custom_minimum_size = Vector2(300, 76)
+	go.add_theme_font_size_override("font_size", 32)
+	go.size_flags_horizontal = Control.SIZE_SHRINK_BEGIN
+	side.add_child(go)
+	var languages := UiKit.row()
+	for code: String in ["es", "en", "pt"]:
+		languages.add_child(UiKit.button({"es": "Español", "en": "English", "pt": "Português"}[code],
+			game.set_language.bind(code), false))
+	side.add_child(languages)
+	_focus_first(side)
+
+
+func _option_row(col: VBoxContainer, title: String, options: Array, chosen: Variant, action: Callable) -> void:
+	var r := UiKit.row()
+	var name_label := UiKit.label(title, 21, 600, UiKit.MUTED)
+	name_label.custom_minimum_size.x = 130
+	r.add_child(name_label)
+	for o: Array in options:
+		var b := UiKit.button(o[1], action.bind(o[0]), o[0] == chosen)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		b.custom_minimum_size.y = 52
+		r.add_child(b)
+	col.add_child(r)
+
+
+func show_pause() -> void:
+	close()
+	_current = "pause"
+	_shade()
+	var col := _card(640)
+	col.add_child(UiKit.label(tr("paused"), 36, 800))
+	var save: SaveGame = game.save
+	_option_row(col, tr("steering"), [["slide", tr("slide")], ["arrows", tr("arrows")]], save.steering, game.set_steering)
+	_option_row(col, tr("camera"), [[0, tr("cam_0")], [1, tr("cam_1")], [2, tr("cam_2")]], save.camera, game.set_camera)
+	_option_row(col, tr("sound"), [[true, tr("on")], [false, tr("off")]], save.sound, game.set_sound)
+	_option_row(col, tr("language"), [["es", "Español"], ["en", "English"], ["pt", "Português"]], save.language, game.set_language)
+	col.add_child(UiKit.paragraph(tr("keys_help"), 18))
+	var r := UiKit.row()
+	for b: Button in [UiKit.button(tr("back_on_road"), game.return_to_road), UiKit.button(tr("back_to_game"), game.play, true)]:
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(b)
+	col.add_child(r)
+	_focus_first(r)
+
+
+## rows: [[text, amount], ...] shown as a receipt. actions: [[text, callable], ...]; the first is the main one.
+func show_dialog(title: String, body: String, rows: Array, actions: Array) -> void:
+	close()
+	_current = "dialog"
+	_shade()
+	var col := _card(520)
+	col.add_child(UiKit.label(title, 36, 800))
+	if body != "":
+		col.add_child(UiKit.paragraph(body, 22))
+	for item: Array in rows:
+		var r := UiKit.row()
+		var last: bool = item == rows[-1]
+		var what := UiKit.label(item[0], 22, 700 if last else 500, UiKit.WHITE if last else UiKit.MUTED)
+		what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		r.add_child(what)
+		r.add_child(UiKit.label(SaveGame.pesos(item[1]), 26 if last else 22, 800, UiKit.YELLOW if last else UiKit.WHITE))
+		col.add_child(r)
+	var buttons := UiKit.row()
+	for i in actions.size():
+		var b := UiKit.button(actions[i][0], actions[i][1], i == 0)
+		b.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+		buttons.add_child(b)
+	col.add_child(buttons)
+	_focus_first(buttons)
+
+
+func _side_panel(width: float) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.INK_SOLID, 0, 20))
+	panel.set_anchors_and_offsets_preset(Control.PRESET_RIGHT_WIDE)
+	panel.offset_left = -width
+	add_child(panel)
+	var scroll := ScrollContainer.new()
+	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	panel.add_child(scroll)
+	var col := UiKit.column(12)
+	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	scroll.add_child(col)
+	return col
+
+
+func _header(col: VBoxContainer, title: String) -> void:
+	var r := UiKit.row()
+	var t := UiKit.label(title, 28, 800)
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	r.add_child(t)
+	r.add_child(UiKit.button(tr("close"), game.play))
+	col.add_child(r)
+
+
+func show_map(picked: Site = null) -> void:
+	close()
+	_current = "map"
+	map.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	map.offset_right = -400
+	add_child(map)
+	map.fit()
+	var modes := UiKit.row(6)
+	modes.set_anchors_and_offsets_preset(Control.PRESET_BOTTOM_LEFT)
+	modes.offset_left = 18
+	modes.offset_top = -74
+	for m: String in ["short", "gentle"]:
+		modes.add_child(UiKit.button(tr(m), game.set_gps_mode.bind(m), game.save.gps == m))
+	add_child(modes)
+	var legend := UiKit.column(2)
+	legend.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	legend.offset_left = 20
+	legend.offset_top = 16
+	for kind: String in ["depot", "fuel", "shop"]:
+		legend.add_child(UiKit.label("●  " + tr(kind), 18, 700, MapView.DOTS[kind]))
+	add_child(legend)
+
+	var col := _side_panel(400)
+	_header(col, SaveGame.pesos(game.save.money))
+	if picked:
+		var c := _boxed(col)
+		c.add_child(UiKit.label(picked.title, 23, 800))
+		c.add_child(UiKit.button(tr("go_here"), game.go_to.bind(picked), true))
+	elif game.save.job.is_empty() and game.navigator.target:
+		col.add_child(UiKit.button(tr("clear_target"), game.go_to.bind(null)))
+	if game.save.job.is_empty():
+		col.add_child(UiKit.paragraph(tr("map_help"), 19))
+		for o: Dictionary in game.offers:
+			_job_card(col, o, false)
+	else:
+		_job_card(col, game.save.job, true)
+	_focus_first(col)
+
+
+func _boxed(col: VBoxContainer) -> VBoxContainer:
+	var panel := PanelContainer.new()
+	panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 14, 14))
+	col.add_child(panel)
+	var inner := UiKit.column(6)
+	panel.add_child(inner)
+	return inner
+
+
+func _job_card(col: VBoxContainer, job: Dictionary, active: bool) -> void:
+	var c := _boxed(col)
+	var net: RoadNetwork = game.world.net
+	var top := UiKit.row()
+	var what := UiKit.label("%s, %d t" % [tr("cargo_" + job.cargo), roundi(job.tons)], 22, 800)
+	what.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(what)
+	top.add_child(UiKit.label(SaveGame.pesos(int(job.pay)), 22, 800, UiKit.YELLOW))
+	c.add_child(top)
+	c.add_child(UiKit.paragraph("%s → %s" % [net.site(job.from).title, net.site(job.to).title], 18, UiKit.WHITE))
+	var facts := ("%.1f km" % (job.distance / 1000.0)).replace(".", ",")
+	if JobBoard.CARGO[job.cargo].get("fragile", false):
+		facts += ", " + tr("fragile")
+	c.add_child(UiKit.label(facts, 18, 500, UiKit.MUTED))
+	if active:
+		c.add_child(UiKit.button(tr("drop_job"), game.drop_job))
+	else:
+		c.add_child(UiKit.button(tr("accept"), game.accept_job.bind(job), true))
+
+
+func show_shop() -> void:
+	close()
+	_current = "shop"
+	var col := _side_panel(430)
+	_header(col, SaveGame.pesos(game.save.money))
+	var save: SaveGame = game.save
+	for id: String in TruckSpec.IDS:
+		var spec := TruckSpec.of(id)
+		var c := _boxed(col)
+		c.add_child(UiKit.label("%s  ·  %d t" % [spec.title, roundi(spec.capacity)], 23, 800, UiKit.YELLOW if id == save.truck else UiKit.WHITE))
+		c.add_child(UiKit.paragraph("%s. %s" % [tr("family_" + id), tr("about_" + id)], 18))
+		if id != save.truck:
+			c.add_child(UiKit.button(tr("drive"), game.choose_truck.bind(id)))
+	col.add_child(UiKit.paragraph(tr("all_free"), 17))
+	var colors := UiKit.row(8)
+	for i in TruckSpec.PAINTS.size():
+		var b := UiKit.button("", game.choose_paint.bind(i))
+		b.custom_minimum_size = Vector2(54, 54)
+		for state: String in ["normal", "hover", "pressed"]:
+			var s := UiKit.box(MathX.rgb(TruckSpec.PAINTS[i]), 27, 0)
+			s.border_color = UiKit.WHITE
+			s.set_border_width_all(4 if i == int(save.paint[save.truck]) else 0)
+			b.add_theme_stylebox_override(state, s)
+		colors.add_child(b)
+	col.add_child(colors)
+	var health: float = save.condition[save.truck]
+	if health > 99.0:
+		col.add_child(UiKit.label(tr("like_new"), 20, 600, UiKit.GREEN))
+	else:
+		col.add_child(UiKit.button("%s (%d %%)  %s" % [tr("fix"), roundi(health), SaveGame.pesos(game.repair_cost())], game.repair, true))
+	_focus_first(col)

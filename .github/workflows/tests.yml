@@ -1,0 +1,29 @@
+name: tests
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  tests:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GODOT: 4.7.2-stable
+    steps:
+      - uses: actions/checkout@v4
+      - name: Download Godot
+        run: |
+          base="https://github.com/godotengine/godot/releases/download/$GODOT"
+          file="Godot_v${GODOT}_linux.x86_64.zip"
+          curl -sSfLO "$base/$file"
+          curl -sSfL "$base/SHA512-SUMS.txt" | grep "  $file$" | sha512sum -c -
+          unzip -q "$file" && mv "Godot_v${GODOT}_linux.x86_64" godot
+      - name: Import
+        run: ./godot --headless --path . --import
+      - name: Tests
+        run: ./godot --headless --path . --script tests/run_tests.gd

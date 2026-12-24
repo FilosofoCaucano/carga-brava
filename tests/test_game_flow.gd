@@ -1,0 +1,121 @@
+extends TestCase
+## Plays a whole trip through the same functions the buttons call, without a window.
+
+var _tree := Engine.get_main_loop() as SceneTree
+
+
+func _game() -> Game:
+	SaveGame.path = "user://test-save.json"
+	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path))
+	var game: Game = load("res://main.tscn").instantiate()
+	_tree.root.add_child(game)
+	return game
+
+
+func run_async() -> void:
+	var game := _game()
+	for _i in 2000:
+		if game.ready_to_play:
+			break
+		await _tree.process_frame
+	check(game.ready_to_play, "the world finishes loading")
+	check(game.screens.current() == "home", "starts at the home screen")
+	_trip(game)
+	_station(game)
+	_workshop(game)
+	_accidents(game)
+	_save(game)
+	_every_text_is_translated()
+	game.queue_free()
+	await _tree.process_frame
+
+
+func _names(game: Game) -> Array:
+	return game.available_actions().map(func(a: Array) -> Callable: return a[1])
+
+
+func _trip(game: Game) -> void:
+	var net := game.world.net
+	var job := JobBoard.make(net, "coffee", net.site("cafe"), net.site("aceros"), game.truck.spec.capacity)
+	var before := game.save.money
+	game.accept_job(job)
+	check(game.playing and game.navigator.target.id == "cafe", "the GPS goes to the pick-up yard")
+	check(_names(game) != [game.load_cargo], "cannot load from another yard")
+	game._park_at(net.site("cafe"))
+	check(_names(game) == [game.load_cargo], "offers to load at the pick-up yard")
+	game.load_cargo()
+	check(game.truck.load_ratio == 1.0, "the truck carries the weight")
+	check(game.navigator.target.id == "aceros", "the GPS switches to the destination")
+	game._park_at(net.site("aceros"))
+	game.truck.x -= net.site("aceros").out_x * 6.0
+	game.truck.z -= net.site("aceros").out_z * 6.0
+	check(not game.truck.is_docked(net.site("aceros")), "away from the dock there is no bonus")
+	game._park_at(net.site("aceros"))
+	check(_names(game) == [game.deliver], "offers to deliver at the destination")
+	game.deliver()
+	check(game.save.money >= before + int(job.pay), "gets paid at least the freight")
+	check(game.save.job.is_empty() and game.truck.load_ratio == 0.0, "the truck is empty again")
+	check(game.screens.current() == "dialog" and not game.playing, "shows the receipt")
+
+
+func _station(game: Game) -> void:
+	game.play()
+	game.truck.fuel = 0.4
+	game._park_at(game.world.net.site("b1"))
+	check(_names(game) == [game.refuel, game.rest], "fuel station actions")
+	var cost := game.refuel_cost()
+	var before := game.save.money
+	game.refuel()
+	check(cost > 0 and game.save.money == before - cost and game.truck.fuel == 1.0, "pays for the fuel")
+	game.rest()
+	near(game.sky.clock, 6.2, 0.001, "sleeps until morning")
+
+
+func _workshop(game: Game) -> void:
+	game.truck.condition = 60.0
+	game.save.condition[game.save.truck] = 60.0
+	game.open_shop()
+	game.repair()
+	check(game.truck.condition == 100.0, "repairs the truck")
+	for id: String in TruckSpec.IDS:
+		game.choose_truck(id)
+		check(game.truck.spec.id == id, "switches to " + id)
+
+
+func _accidents(game: Game) -> void:
+	var net := game.world.net
+	game.play()
+	game.accept_job(JobBoard.make(net, "milk", net.site("leche"), net.site("saman"), 16.0))
+	game.load_cargo()
+	game.truck.impact.emit(500.0, "crash")
+	check(game.save.job.is_empty(), "a huge crash loses the cargo")
+	check(game.truck.condition >= 8.0, "the truck always survives")
+	game.truck.state = TruckPhysics.State.GO
+	game._on_wrecked("rollover")
+	check(game.screens.current() == "dialog", "a rollover offers help")
+	game.return_to_road()
+	check(game.playing and game.truck.state == TruckPhysics.State.GO, "back on the road")
+
+
+func _save(game: Game) -> void:
+	game.save.money = 4321
+	game.store()
+	var loaded := SaveGame.restore()
+	check(loaded.money == 4321 and loaded.pose.size() == 4, "progress survives a restart")
+	var f := FileAccess.open(SaveGame.path, FileAccess.WRITE)
+	f.store_string("{ broken")
+	f.close()
+	check(SaveGame.restore().money == 120, "a broken save starts a new game")
+	check(SaveGame.pesos(1234567) == "$1.234.567.000" and SaveGame.pesos(-20) == "-$20.000", "money format")
+
+
+func _every_text_is_translated() -> void:
+	var f := FileAccess.open("res://data/strings.csv", FileAccess.READ)
+	if f == null:
+		return
+	var header := f.get_csv_line()
+	while not f.eof_reached():
+		var line := f.get_csv_line()
+		if line[0] == "":
+			continue
+		check(line.size() == header.size() and "" not in line, "complete translation of " + line[0])

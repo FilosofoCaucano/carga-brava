@@ -4,6 +4,11 @@ extends SceneTree
 
 
 func _initialize() -> void:
+	_run()
+
+
+func _run() -> void:
+	await process_frame
 	var filters := OS.get_cmdline_user_args()
 	var failed := 0
 	var total := 0
@@ -17,6 +22,8 @@ func _initialize() -> void:
 		for method in suite.get_method_list():
 			if method.name.begins_with("test_"):
 				suite.call(method.name)
+		if suite.has_method("run_async"):
+			await suite.run_async()
 		total += suite.checks
 		failed += suite.failures.size()
 		print("%s %s: %d checks, %d failed (%d ms)" % ["FAIL" if suite.failures else "ok  ", file, suite.checks,

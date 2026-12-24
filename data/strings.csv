@@ -1,0 +1,113 @@
+keys,es,en,pt
+subtitle,Un mapa libre entre el valle y la montaña.,"An open map between the valley and the mountains.",Um mapa livre entre o vale e a montanha.
+loading,Haciendo las montañas…,Raising the mountains…,Fazendo as montanhas…
+drive,Conducir,Drive,Dirigir
+continue,Seguir,Continue,Continuar
+map,Mapa,Map,Mapa
+close,Cerrar,Close,Fechar
+short,Corta,Short,Curta
+gentle,Suave,Gentle,Suave
+go_here,Ir aquí,Go here,Ir aqui
+clear_target,Quitar destino,Clear destination,Tirar destino
+map_help,"Toca un lugar del mapa para ir, o escoge un viaje.","Tap a place on the map to go there, or pick a trip.","Toque um lugar do mapa para ir, ou escolha uma viagem."
+accept,Aceptar,Accept,Aceitar
+drop_job,Dejar este viaje,Drop this trip,Largar esta viagem
+pick_up_at,Recoge en,Pick up at,Carrega em
+deliver_at,Entrega en,Deliver to,Entrega em
+hard_climb,subida dura,steep climb,subida dura
+fragile,frágil,fragile,frágil
+straight,Sigue derecho,Go straight,Siga em frente
+left,A la izquierda,Turn left,À esquerda
+right,A la derecha,Turn right,À direita
+turn_around,Date la vuelta,Turn around,Dê a volta
+arriving,Entra al patio,Enter the yard,Entre no pátio
+back_to_road,Vuelve a la vía,Back to the road,Volte à estrada
+wait_in_yard,Quédate quieto en el patio,Stop in the yard,Fique parado no pátio
+towards,hacia,towards,para
+load,Cargar,Load,Carregar
+deliver,Entregar,Deliver,Entregar
+reverse_bonus,en reversa,for backing in,de ré
+refuel,Tanquear,Refuel,Abastecer
+tank_full,Tanque lleno,Tank full,Tanque cheio
+rest,Descansar,Rest,Descansar
+good_morning,Buenos días,Good morning,Bom dia
+enter_shop,Entrar al taller,Enter the workshop,Entrar na oficina
+see_jobs,Ver viajes,See trips,Ver viagens
+gas,Acelerar,Gas,Acelerar
+brake,Frenar,Brake,Frear
+reverse,Reversa,Reverse,Ré
+low_gear,Fuerza,Low gear,Força
+paused,Pausa,Paused,Pausa
+steering,Dirección,Steering,Direção
+slide,Deslizar,Slide,Deslizar
+arrows,Flechas,Arrows,Setas
+sound,Sonido,Sound,Som
+on,Sí,On,Sim
+off,No,Off,Não
+language,Idioma,Language,Idioma
+camera,Cámara,Camera,Câmera
+cam_0,Atrás,Chase,Atrás
+cam_1,Cabina,Cab,Cabine
+cam_2,Aérea,Aerial,Aérea
+back_to_game,Volver al juego,Back to the game,Voltar ao jogo
+keys_help,"En PC: flechas o WASD, F para la Fuerza, C cámara, H pito, M mapa. También sirve un control.","On PC: arrows or WASD, F low gear, C camera, H horn, M map. Gamepads work too.","No PC: setas ou WASD, F para a Força, C câmera, H buzina, M mapa. Controle também funciona."
+empty,vacío,empty,vazio
+no_trip,sin viaje,no trip,sem viagem
+bonus_lost,se pasó,too late,passou
+trucks,Camión,Truck,Caminhão
+fix,Arreglar,Repair,Consertar
+like_new,Como nuevo,Like new,Como novo
+capacity,Lleva hasta,Carries up to,Leva até
+all_free,En esta versión los tres están libres.,All three are unlocked in this version.,Nesta versão os três estão liberados.
+family_turbo,Turbo,Light truck,Leve
+family_troque,Doble troque,Three-axle truck,Truck
+family_mula,Mula con tráiler,Tractor-trailer,Carreta
+about_turbo,El único que sube Quiebrapatas cargado.,The only one that climbs Quiebrapatas loaded.,O único que sobe Quiebrapatas carregado.
+about_troque,"Firme, pero La Pared le cuesta.","Steady, but La Pared is hard work.","Firme, mas La Pared dá trabalho."
+about_mula,La que más paga y la más difícil.,The best paid and the hardest.,A que mais paga e a mais difícil.
+rollover,Te volcaste,You rolled over,Você tombou
+rollover_tip,"Frena antes de entrar a la curva, no adentro.","Brake before the curve, not inside it.","Freie antes da curva, não dentro dela."
+ravine,Caíste a la cañada,You fell into the ravine,Você caiu no barranco
+ravine_tip,Por esa orilla no hay baranda.,There is no guardrail on that side.,Nesse lado não há proteção.
+back_on_road,Volver a la vía,Back on the road,Voltar à estrada
+tow,Grúa al taller,Tow to the workshop,Guincho até a oficina
+stranded,Te quedaste sin gasolina,You ran out of fuel,Você ficou sem combustível
+stranded_tip,La grúa te trae un galón y te lo fía si no tienes plata.,The tow truck brings some fuel and gives you credit.,O guincho traz combustível e vende fiado.
+bring_fuel,Traer gasolina,Bring fuel,Trazer combustível
+cargo_lost,Perdiste la carga,You lost the cargo,Você perdeu a carga
+cargo_lost_tip,Llegó todo al piso. Toca buscar otro viaje.,It all hit the ground. Find another trip.,Foi tudo ao chão. Procure outra viagem.
+delivered,¡Entregado!,Delivered!,Entregue!
+freight,Flete,Freight,Frete
+cargo_at,carga al,cargo at,carga a
+parking_bonus,Parqueo en reversa,Backed into the dock,Estacionou de ré
+time_bonus,Llegaste rápido,On time,Chegou rápido
+earned,Ganaste,You earned,Você ganhou
+another_trip,Otro viaje,Another trip,Outra viagem
+crash,¡Choque!,Crash!,Batida!
+guardrail,¡Contra la baranda!,Into the guardrail!,Na proteção!
+hit,¡Golpe!,Ouch!,Pancada!
+wall,¡Contra la pared!,Into the wall!,Na parede!
+red_light,Te pasaste el semáforo: -$20.000,You ran a red light: -$20.000,Você furou o sinal: -$20.000
+overheated,¡Se recalentó el motor!,The engine overheated!,O motor superaqueceu!
+engine_ok,Motor listo,Engine ready,Motor pronto
+jackknife,El tráiler se trabó: avanza un poco,The trailer jammed: pull forward,A carreta travou: avance um pouco
+rain_starts,Empezó el aguacero,Here comes the rain,Começou o temporal
+loaded,Cargado. Sigue la línea amarilla,Loaded. Follow the yellow line,Carregado. Siga a linha amarela
+hint_start,"Toca el mapa y escoge un viaje, o sal a pasear","Tap the map and pick a trip, or go for a drive","Toque o mapa e escolha uma viagem, ou saia a passear"
+hint_low,Se está ahogando: mete Fuerza,It is struggling: use the low gear,Está sofrendo: use a Força
+hint_rolling,Se va para atrás: frena y mete Fuerza,Rolling back: brake and use the low gear,Está voltando: freie e use a Força
+hint_hot,Motor caliente: para un momento,Hot engine: stop for a moment,Motor quente: pare um momento
+hint_descent,Bajada brava: mete Fuerza para no quemar los frenos,Steep descent: use the low gear to save the brakes,Descida brava: use a Força para poupar os freios
+hint_flat,Ya está plano: quita Fuerza,It is flat now: leave the low gear,Já está plano: tire a Força
+hint_dock,"Para el bono, entra en reversa a la puerta del medio","For the bonus, back into the middle door","Para o bônus, entre de ré na porta do meio"
+hint_wet,"Mojado, por aquí no agarra",No grip here when wet,"Molhado, aqui não segura"
+hint_fuel,Queda poca gasolina: busca una bomba,Low fuel: look for a station,Pouco combustível: procure um posto
+hint_reverse,"Para reversar, suelta el freno y vuelve a pisarlo","To reverse, release the brake and press it again","Para dar ré, solte o freio e pise de novo"
+depot,Bodega,Depot,Depósito
+fuel,Bomba,Fuel,Posto
+shop,Taller,Workshop,Oficina
+cargo_sugar,Azúcar,Sugar,Açúcar
+cargo_move,Trasteo,House move,Mudança
+cargo_steel,Acero,Steel,Aço
+cargo_coffee,Café,Coffee,Café
+cargo_milk,Leche,Milk,Leite

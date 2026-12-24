@@ -62,6 +62,7 @@ var slipping := false
 var airborne := false
 var wheel_angle := 0.0
 var reversing := false
+var reverse_ready := true   ## Stopped with the brake released: the next press goes backwards.
 
 # Body.
 var roll := 0.0
@@ -88,7 +89,6 @@ var _obstacles: ObstacleGrid
 var _front := RoadHit.new()
 var _back := RoadHit.new()
 var _probe := RoadHit.new()
-var _reverse_ready := true
 var _rest := 0.0
 var _reverse_hold := 0.0
 var _fall_from := 0.0
@@ -138,7 +138,7 @@ func place(px: float, pz: float, h: float, trailer_h := NAN) -> void:
 	gas_input = 0.0
 	brake_input = 0.0
 	steer_input = 0.0
-	_reverse_ready = true
+	reverse_ready = true
 	_rest = 0.0
 	_reverse_hold = 0.0
 	_end_timer = 0.0
@@ -205,9 +205,9 @@ func step(dt: float) -> void:
 		braking = minf(5.4 * spec.brakes * brake * fade, grip * 0.9) * contact
 	if u < -0.1 and gas > 0.1 and not climbing:
 		braking = 3.0 * contact
-	if _reverse_ready and not reversing and u < -0.05 and gas < 0.1:
+	if reverse_ready and not reversing and u < -0.05 and gas < 0.1:
 		braking = minf(4.6, grip * 0.9) * contact
-	rolling_back = rolling_back + dt if u < -0.6 and climbing and not _reverse_ready else 0.0
+	rolling_back = rolling_back + dt if u < -0.6 and climbing and not reverse_ready else 0.0
 	if gas < 0.05 and pedal < 0.05 and v < 0.4 and not out and not reversing:
 		braking = 3.4 * contact                        # Parking brake.
 	if out:
@@ -326,18 +326,18 @@ func _shift_gears(dt: float, u: float, dry: bool) -> void:
 ## Brake doubles as reverse: release it at a standstill and press it again.
 func _update_reverse(dt: float, u: float, v: float, gas: float, pedal: float, climbing: bool, out: bool) -> void:
 	if u > 0.9 or gas > 0.1:
-		_reverse_ready = false
+		reverse_ready = false
 		_rest = 0.0
 	elif pedal < 0.1 and v < 0.3:
 		_rest += dt
 		if _rest > 0.3:
-			_reverse_ready = true
-	elif not _reverse_ready:
+			reverse_ready = true
+	elif not reverse_ready:
 		_rest = 0.0
-	stuck_on_brake = stuck_on_brake + dt if pedal > 0.5 and v < 0.2 and not _reverse_ready and not climbing else 0.0
-	var wants := _reverse_ready and pedal > 0.5 and u < 0.35 and not out
+	stuck_on_brake = stuck_on_brake + dt if pedal > 0.5 and v < 0.2 and not reverse_ready and not climbing else 0.0
+	var wants := reverse_ready and pedal > 0.5 and u < 0.35 and not out
 	_reverse_hold = _reverse_hold + dt if wants else 0.0
-	reversing = _reverse_hold > 0.2 or (_reverse_ready and u < -0.2 and pedal > 0.2 and not out)
+	reversing = _reverse_hold > 0.2 or (reverse_ready and u < -0.2 and pedal > 0.2 and not out)
 
 
 func _body(dt: float, cg: float, contact: float, out: bool) -> void:
