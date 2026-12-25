@@ -9,6 +9,7 @@ const GLASS := 0x16242C
 const FLOOR_Y := 1.25
 const WHEEL_RADIUS := 0.55
 const PIVOT := 1.15         ## Distance to the outer wheels, the axis of a rollover.
+const CHIVA := [0xF2B60D, 0x1F6FB5, 0xD9402B, 0x1E9A5A, 0xF7F1E0, 0xE0457B]     ## Colours of the painted buses of the mountains.
 
 const MOTTOES := {
 	"turbo": "Si va de afán, madrugue",
@@ -32,13 +33,16 @@ var _brake_material := StandardMaterial3D.new()
 var _lamp_material := StandardMaterial3D.new()
 var _headlight := SpotLight3D.new()
 var _paint: Color
+var _chiva := false
 var _mat := StandardMaterial3D.new()
 
 
-static func create(truck: TruckSpec, paint: Color, body: String) -> TruckModel:
+## `chiva` covers it with the drawings of the mountain buses.
+static func create(truck: TruckSpec, paint: Color, body: String, chiva := false) -> TruckModel:
 	var m := TruckModel.new()
 	m.spec = truck
 	m._paint = paint
+	m._chiva = chiva
 	m._build(body)
 	return m
 
@@ -120,12 +124,74 @@ func _build_cab() -> void:
 			b.box(t, Vector3(-0.8 + i * 0.4, 3.5, 2.3), Vector3(0.18, 0.12, 0.12), MathX.rgb(0xF2B60D))
 	if spec.articulated:
 		b.box(t, Vector3(0, 3.8, 1.35), Vector3(2.0, 0.8, 1.0), _paint, Vector2(0.95, 0.35))
+	if _chiva:
+		_paint_cab(b)
 	_cab = _part(b)
 	_body.add_child(_cab)
+	if _chiva:
+		_name_board()
 	var lamps := MeshBuilder.new()
 	for side: float in [-1.0, 1.0]:
 		lamps.box(t, Vector3(side * 0.95, 1.5, 4.2), Vector3(0.34, 0.3, 0.1), Color.WHITE)
 	_body.add_child(_part(lamps, _lamp_material))
+
+
+func _paint_cab(b: MeshBuilder) -> void:
+	var t := Transform3D()
+	for side: float in [-1.0, 1.0]:
+		# A rose on each door and a row of diamonds along the hood.
+		_rose(b, Vector3(side * 1.165, 1.78, 1.75), side, 0.5)
+		_diamonds(b, side, 0.885, 1.62, 2.62, 4.12, 0.34)
+		b.box(t, Vector3(side * 1.16, 2.33, 1.75), Vector3(0.03, 0.09, 1.7), MathX.rgb(CHIVA[0]))
+		b.box(t, Vector3(side * 1.16, 1.22, 1.75), Vector3(0.03, 0.09, 1.7), MathX.rgb(CHIVA[0]))
+	# Fringe over the windscreen.
+	for i in 10:
+		var x := -0.9 + i * 0.2
+		b.tri(Vector3(x - 0.1, 3.3, 2.56), Vector3(x + 0.1, 3.3, 2.56), Vector3(x, 3.12, 2.58), MathX.rgb(CHIVA[i % CHIVA.size()]))
+	b.box(t, Vector3(0, 3.62, 2.3), Vector3(1.9, 0.42, 0.12), MathX.rgb(CHIVA[0]))
+	b.box(t, Vector3(0, 3.62, 2.33), Vector3(1.78, 0.32, 0.12), MathX.rgb(CHIVA[2]))
+	for x: float in [-0.95, 0.95]:
+		b.prism(t, Vector3(x, 3.42, 2.3), 0.62, 0.05, 0.02, 6, MathX.rgb(CHIVA[0]))
+
+
+## Name of the truck over the cab, like the route of a bus.
+func _name_board() -> void:
+	var label := Label3D.new()
+	label.text = spec.title
+	label.font = UiKit.font(800)
+	label.font_size = 48
+	label.pixel_size = 0.0052
+	label.outline_size = 0
+	label.double_sided = false
+	label.position = Vector3(0, 3.6, 2.4)
+	label.visibility_range_end = 60.0
+	_cab.add_child(label)
+
+
+## Diamonds one after the other on a wall that looks sideways, `x` metres from the middle of the truck.
+func _diamonds(b: MeshBuilder, side: float, x: float, y: float, z0: float, z1: float, half: float) -> void:
+	var n := maxi(2, roundi((z1 - z0) / (half * 1.25)))
+	var step := (z1 - z0) / n
+	for i in n:
+		var z := z0 + (i + 0.5) * step
+		for k in 2:
+			var r := Vector2(step * 0.5, half) * (1.0 - k * 0.5)
+			var out := side * (x + 0.012 * (k + 1))
+			var points: Array[Vector3] = [Vector3(out, y - r.y, z), Vector3(out, y, z - r.x), Vector3(out, y + r.y, z), Vector3(out, y, z + r.x)]
+			if side > 0.0:
+				points.reverse()
+			b.quad(points[0], points[1], points[2], points[3], MathX.rgb(CHIVA[(i * 2 + k * 3) % CHIVA.size()]))
+
+
+func _rose(b: MeshBuilder, center: Vector3, side: float, radius: float) -> void:
+	for ring in 3:
+		var r: float = radius * [1.0, 0.7, 0.34][ring]
+		for i in 12:
+			var a := side * TAU * i / 12.0
+			var c := side * TAU * (i + 1) / 12.0
+			var out := Vector3(side * 0.012 * (ring + 1), 0, 0)
+			var color := MathX.rgb([CHIVA[1 + i % 2 * 3], CHIVA[2 + i % 2 * 3], CHIVA[0]][ring])
+			b.tri(center + out, center + out + Vector3(0, sin(a), cos(a)) * r, center + out + Vector3(0, sin(c), cos(c)) * r, color)
 
 
 ## Interior shown only by the cab camera.
@@ -178,6 +244,9 @@ func _build_bed(parent: Node3D, z0: float, z1: float, kind: String) -> void:
 	if kind == "box":
 		b.box(t, Vector3(0, FLOOR_Y + 1.25, mid), Vector3(2.44, 2.5, length), white)
 		b.box(t, Vector3(0, FLOOR_Y + 1.0, mid), Vector3(2.47, 0.35, length + 0.02), MathX.rgb(0x2A7FC0))
+		if _chiva:
+			for side: float in [-1.0, 1.0]:
+				_diamonds(b, side, 1.24, FLOOR_Y + 1.0, z1 + 0.1, z0 - 0.1, 0.62)
 		b.box(t, Vector3(0, FLOOR_Y + 1.25, z1 - 0.02), Vector3(0.06, 2.4, 0.04), MathX.rgb(DARK))
 	else:
 		var tall := 1.55 if kind == "stakes" else 0.35
@@ -188,10 +257,13 @@ func _build_bed(parent: Node3D, z0: float, z1: float, kind: String) -> void:
 				b.box(t, Vector3(side * 1.18, FLOOR_Y + tall / 2.0, z), Vector3(0.09, tall, 0.12), white if i % 2 else green)
 		for row in (4 if kind == "stakes" else 1):
 			var y := FLOOR_Y + 0.18 + row * 0.4
+			var board := MathX.rgb(CHIVA[[0, 1, 2, 3][row]] if _chiva else WOOD)
 			for side: float in [-1.0, 1.0]:
-				b.box(t, Vector3(side * 1.21, y, mid), Vector3(0.06, 0.24, length), MathX.rgb(WOOD))
-			b.box(t, Vector3(0, y, z1), Vector3(2.44, 0.24, 0.07), MathX.rgb(WOOD))
-			b.box(t, Vector3(0, y, z0), Vector3(2.44, 0.24, 0.07), MathX.rgb(WOOD))
+				b.box(t, Vector3(side * 1.21, y, mid), Vector3(0.06, 0.24, length), board)
+				if _chiva:
+					_diamonds(b, side, 1.24, y, z1 + 0.05, z0 - 0.05, 0.12)
+			b.box(t, Vector3(0, y, z1), Vector3(2.44, 0.24, 0.07), board)
+			b.box(t, Vector3(0, y, z0), Vector3(2.44, 0.24, 0.07), board)
 	parent.add_child(_part(b))
 
 	var load := MeshBuilder.new()

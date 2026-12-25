@@ -115,3 +115,19 @@ const SITES: Array[Dictionary] = [
 	{"id": "b4", "kind": "fuel", "n": "Bomba El Lago", "e": 29, "f": 0.78, "s": -1, "col": 0xD8341A},
 	{"id": "t3", "kind": "shop", "n": "Taller El Faro", "e": 33, "f": 0.5, "s": -1, "col": 0xE09F1E},
 ]
+
+## Main square of each town · e: road index · at: metres along it · s: side · w, d: size · deep: how far its walls go down
+## church: length of the church · towers: 0 to 2 · mark: what stands in the middle · houses: the ones on both sides
+const SQUARES: Array[Dictionary] = [
+	{"town": "Tuluá", "e": 1, "at": 45.0, "s": 1, "w": 34.0, "d": 30.0, "church": 18.0, "towers": 2, "trim": 0xE9AE34, "dome": 0x2A5FA8,
+		"mark": "fountain", "palms": true, "houses": [TownKit.House.BALCONY, TownKit.House.SHOP, TownKit.House.BALCONY]},
+	{"town": "Bugalagrande", "e": 10, "at": 41.0, "s": 1, "w": 34.0, "d": 30.0, "church": 18.0, "towers": 1, "trim": 0x5B9BD0, "dome": 0x5B9BD0,
+		"mark": "bandstand", "houses": [TownKit.House.SHOP, TownKit.House.BALCONY, TownKit.House.BALCONY]},
+	{"town": "Sevilla", "e": 22, "at": 37.0, "s": -1, "w": 26.0, "d": 22.0, "deep": 5.0, "church": 17.0, "towers": 1, "trim": 0xC8452F, "dome": 0xC8452F,
+		"mark": "statue", "palms": true, "houses": [TownKit.House.INN, TownKit.House.SHOP]},
+	{"town": "Riofrío", "e": 25, "at": 145.0, "s": -1, "w": 30.0, "d": 22.0, "church": 16.0, "towers": 0, "trim": 0x7E3F7A, "dome": 0x7E3F7A,
+		"mark": "fountain", "houses": [TownKit.House.WIDE, TownKit.House.BALCONY]},
+	{"town": "Calima", "e": 30, "at": 116.0, "s": -1, "w": 27.0, "d": 13.0, "deep": 6.5, "church": 14.0, "towers": 0, "trim": 0x2F8A8A, "dome": 0x2F8A8A,
+		"mark": ""},
+	{"town": "Buenaventura", "e": 33, "at": 38.0, "s": 1, "w": 44.0, "d": 34.0, "deep": 2.6, "mark": "lighthouse", "palms": true},
+]

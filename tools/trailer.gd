@@ -6,25 +6,29 @@ extends SceneTree
 ## from/to: yards of the trip · road, f: where the shot starts · cam: [side, up, forward] in metres, seen from
 ## the truck, at the start and at the end of the shot · fixed: the camera waits by the road instead.
 const SHOTS: Array[Dictionary] = [
-	{"truck": "troque", "cargo": "container", "from": "saman", "to": "muelle", "road": 24, "f": 0.3, "clock": 6.7, "secs": 4.0,
-		"cam": [[-25, 4, 20], [-21, 7, -4]], "text": "Carga Brava", "big": true},
-	{"truck": "mula", "cargo": "sugar", "from": "berta", "to": "aceros", "road": 8, "f": 0.4, "clock": 9.0, "secs": 3.2,
+	{"truck": "turbo", "chiva": true, "cargo": "coffee", "from": "cafe", "to": "b1", "road": 1, "f": 0.02, "clock": 8.4, "secs": 4.2,
+		"cam": [[-8.4, 3.2, 8], [-8.8, 5.4, -1.5]], "text": "Carga Brava", "big": true},
+	{"truck": "mula", "cargo": "sugar", "from": "berta", "to": "aceros", "road": 8, "f": 0.4, "clock": 9.0, "secs": 3.0,
 		"cam": [[8, 1.4, 34], [8, 1.4, 34]], "fixed": true, "text": "Nueve cargas"},
-	{"truck": "turbo", "cargo": "move", "from": "saman", "to": "cafe", "road": 3, "f": 0.25, "clock": 8.2, "secs": 3.0,
-		"cam": [[3.4, 2.0, 11], [2.8, 2.6, 9]]},
-	{"truck": "troque", "cargo": "coffee", "from": "b2", "to": "t2", "mode": "short", "road": 18, "f": 0.42, "clock": 15.2, "secs": 3.4,
+	{"truck": "turbo", "cargo": "move", "from": "saman", "to": "cafe", "road": 3, "f": 0.25, "clock": 8.2, "secs": 2.8,
+		"cam": [[2.2, 2.0, 11], [1.9, 2.6, 9]]},
+	{"truck": "turbo", "cargo": "coffee", "from": "leche", "to": "saman", "road": 22, "f": 0.02, "clock": 9.6, "secs": 3.6,
+		"cam": [[17, 15, 12], [15, 12, -4]], "text": "Pueblos con plaza, iglesia y balcones"},
+	{"truck": "troque", "cargo": "coffee", "from": "b2", "to": "t2", "mode": "short", "road": 18, "f": 0.42, "clock": 15.2, "secs": 3.2,
 		"cam": [[-9, 5, 17], [-14, 9, 9]], "text": "Tú escoges por dónde subir"},
-	{"truck": "turbo", "cargo": "milk", "from": "leche", "to": "aceros", "mode": "short", "road": 19, "f": 0.4, "clock": 17.5, "secs": 3.2,
+	{"truck": "turbo", "cargo": "milk", "from": "leche", "to": "aceros", "mode": "short", "road": 19, "f": 0.4, "clock": 17.5, "secs": 3.0,
 		"cam": [[-5, 2.2, -14], [-7, 5.0, -15]]},
-	{"truck": "mula", "cargo": "steel", "from": "aceros", "to": "berta", "road": 8, "f": 0.5, "clock": 18.75, "rain": 1.0, "secs": 3.4,
+	{"truck": "mula", "cargo": "steel", "from": "aceros", "to": "berta", "road": 8, "f": 0.5, "clock": 18.75, "rain": 1.0, "secs": 3.2,
 		"cam": [[7, 1.6, 21], [5, 2.6, 15]], "text": "Con aguacero y de noche"},
-	{"truck": "troque", "cargo": "pineapple", "from": "parral", "to": "marea", "road": 28, "f": 0.5, "clock": 7.2, "secs": 3.6,
-		"cam": [[9, 7, -19], [4, 5, -15]], "text": "Nuevo: la vía al Pacífico"},
-	{"truck": "turbo", "cargo": "grapes", "from": "parral", "to": "marea", "road": 29, "f": 0.42, "clock": 10.4, "secs": 3.8,
+	{"truck": "troque", "chiva": true, "cargo": "sugar", "from": "saman", "to": "cafe", "mode": "short", "road": 10, "f": 0.02, "clock": 18.9, "secs": 4.0,
+		"cam": [[-8.2, 3.0, 9], [-8.6, 5.2, -1]], "text": "Compra tu camión y píntalo de chiva"},
+	{"truck": "troque", "cargo": "pineapple", "from": "parral", "to": "marea", "road": 28, "f": 0.5, "clock": 7.2, "secs": 3.2,
+		"cam": [[9, 7, -19], [4, 5, -15]], "text": "De los cafetales al Pacífico"},
+	{"truck": "turbo", "cargo": "grapes", "from": "parral", "to": "marea", "road": 29, "f": 0.42, "clock": 10.4, "secs": 3.4,
 		"cam": [[-30, 15, -20], [-22, 20, -30]]},
-	{"truck": "mula", "cargo": "container", "from": "aceros", "to": "marea", "road": 31, "f": 0.87, "clock": 15.6, "secs": 4.0,
+	{"truck": "mula", "cargo": "container", "from": "aceros", "to": "marea", "road": 31, "f": 0.87, "clock": 15.6, "secs": 3.6,
 		"cam": [[11, 10, -25], [13, 15, -33]]},
-	{"truck": "mula", "cargo": "container", "from": "cafe", "to": "muelle", "road": 33, "f": 0.02, "clock": 16.3, "secs": 5.6,
+	{"truck": "mula", "chiva": true, "cargo": "sugar", "from": "cafe", "to": "muelle", "road": 33, "f": 0.02, "clock": 16.3, "secs": 5.6,
 		"cam": [[7, 6, -25], [12, 17, -36]], "text": "Juégalo gratis en el navegador y en Android", "end": true},
 ]
 const FPS := 30
@@ -90,6 +94,7 @@ func _run() -> void:
 func _film(number: int, d: Dictionary, folder: String) -> void:
 	var net := game.world.net
 	game.save.job = {}
+	game.save.chiva[d.truck] = 1 if d.get("chiva", false) else 0
 	game._put_truck(d.truck)
 	game.save.job = JobBoard.make(net, d.cargo, net.site("saman"), net.site("aceros"), game.truck.spec.capacity)
 	game.save.job.loaded = true

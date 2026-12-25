@@ -8,9 +8,11 @@ static var path := "user://save.json"   ## Tools and tests point this somewhere 
 
 var money := 120                  ## Thousands of Colombian pesos. It can go negative: you get credit.
 var truck := "turbo"
+var owned := ["turbo"]
 var condition := {"turbo": 84.0, "troque": 100.0, "mula": 100.0}
 var fuel := {"turbo": 0.7, "troque": 1.0, "mula": 1.0}
 var paint := {"turbo": 0, "troque": 1, "mula": 2}
+var chiva := {"turbo": 0, "troque": 0, "mula": 0}     ## 0 not bought, 1 painted, 2 bought but plain.
 var clock := 8.0
 var language := ""
 var steering := "slide"
@@ -22,7 +24,7 @@ var job := {}
 var pose := []                    ## [x, z, heading, trailer_heading]
 var delivered := 0
 
-const _KEYS := ["money", "truck", "condition", "fuel", "paint", "clock", "language", "steering", "sound", "radio", "camera",
+const _KEYS := ["money", "truck", "owned", "condition", "fuel", "paint", "chiva", "clock", "language", "steering", "sound", "radio", "camera",
 	"gps", "job", "pose", "delivered"]
 
 
@@ -53,11 +55,22 @@ static func restore() -> SaveGame:
 				current.merge(value, true)
 			else:
 				save.set(key, value)
-	if save.truck not in TruckSpec.IDS:
+	if not data.has("owned"):
+		save._keep_used_trucks()
+	save.owned = TruckSpec.IDS.filter(func(id: String) -> bool: return id == "turbo" or id in save.owned)
+	if save.truck not in save.owned:
 		save.truck = "turbo"
 	if save.pose.size() != 4:
 		save.pose = []
 	return save
+
+
+## Until version 0.2 every truck was free: whoever comes from there keeps the ones that were driven.
+func _keep_used_trucks() -> void:
+	var fresh := SaveGame.new()
+	for id: String in TruckSpec.IDS:
+		if id == truck or fuel[id] != fresh.fuel[id] or condition[id] != fresh.condition[id]:
+			owned.append(id)
 
 
 static func pesos(thousands: int) -> String:

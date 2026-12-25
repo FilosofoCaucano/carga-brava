@@ -165,6 +165,7 @@ func _process(delta: float) -> void:
 	camera.follow(dt, truck, model)
 	sky.paint(model.position, camera.global_position)
 	world.show_signals(traffic.axis, traffic.phase)
+	world.towns.show_night(sky.night)
 
 
 func _read_controls() -> void:
@@ -394,7 +395,7 @@ func _rebuild_model() -> void:
 	var carrying: bool = not save.job.is_empty() and save.job.loaded
 	var body: String = JobBoard.CARGO[save.job.cargo].body if carrying else "stakes"
 	var paint := MathX.rgb(TruckSpec.PAINTS[int(save.paint[save.truck]) % TruckSpec.PAINTS.size()])
-	model = TruckModel.create(TruckSpec.of(save.truck), paint, body)
+	model = TruckModel.create(TruckSpec.of(save.truck), paint, body, int(save.chiva[save.truck]) == 1)
 	model.show_cargo(carrying)
 	add_child(model)
 	truck.load_ratio = save.job.tons / truck.spec.capacity if carrying else 0.0
@@ -407,7 +408,31 @@ func _park_at(s: Site) -> void:
 	camera.snap()
 
 
+## The next truck to save for, or null when there are none left.
+func next_truck() -> TruckSpec:
+	for id: String in TruckSpec.IDS:
+		if id not in save.owned:
+			return TruckSpec.of(id)
+	return null
+
+
+func buy_truck(id: String) -> void:
+	var price := TruckSpec.of(id).price
+	if id in save.owned or save.money < price:
+		return
+	save.money -= price
+	save.owned.append(id)
+	sounds.play("cash")
+	if save.job:
+		store()
+		screens.show_shop()     # With a trip half done, changing trucks is for the player to decide.
+	else:
+		choose_truck(id)
+
+
 func choose_truck(id: String) -> void:
+	if id not in save.owned:
+		return
 	var here := truck.on.pad if truck.on.pad else world.net.site("t1")
 	if save.job:
 		save.job = {}
@@ -421,6 +446,20 @@ func choose_truck(id: String) -> void:
 
 func choose_paint(index: int) -> void:
 	save.paint[save.truck] = index
+	_rebuild_model()
+	store()
+	screens.show_shop()
+
+
+## Buys the drawings of a chiva for this truck; once bought, they go on and off for free.
+func toggle_chiva() -> void:
+	var now := int(save.chiva[save.truck])
+	if now == 0:
+		if save.money < TruckSpec.CHIVA_PRICE:
+			return
+		save.money -= TruckSpec.CHIVA_PRICE
+		sounds.play("cash")
+	save.chiva[save.truck] = 2 if now == 1 else 1
 	_rebuild_model()
 	store()
 	screens.show_shop()
@@ -555,7 +594,17 @@ func deliver() -> void:
 	if receipt.on_time > 0:
 		rows.append([tr("time_bonus"), receipt.on_time])
 	rows.append([tr("earned"), receipt.total])
-	screens.show_dialog(tr("delivered"), "", rows, [[tr("another_trip"), open_map], [tr("back_to_game"), play]])
+	screens.show_dialog(tr("delivered"), "", rows, [[tr("another_trip"), open_map], [tr("back_to_game"), play]], _savings())
+
+
+## How far the next truck is, for the receipt.
+func _savings() -> String:
+	var next := next_truck()
+	if next == null:
+		return ""
+	if save.money >= next.price:
+		return tr("can_buy") % next.title
+	return tr("missing_for") % [SaveGame.pesos(next.price - save.money), next.title]
 
 
 func _lose_cargo() -> void:

@@ -36,6 +36,7 @@ func run_async() -> void:
 	_trip(game)
 	_station(game)
 	_workshop(game)
+	await _swipe(game)
 	_cab(game)
 	_accidents(game)
 	_save(game)
@@ -91,9 +92,84 @@ func _workshop(game: Game) -> void:
 	game.open_shop()
 	game.repair()
 	check(game.truck.condition == 100.0, "repairs the truck")
+	_dealer(game)
 	for id: String in TruckSpec.IDS:
 		game.choose_truck(id)
 		check(game.truck.spec.id == id, "switches to " + id)
+
+
+## On a phone the list of trips has to follow a finger that lands on a button, without pressing it.
+func _swipe(game: Game) -> void:
+	var size := _tree.root.size
+	_tree.root.size = Vector2i(1280, 720)
+	game.open_map()
+	await _tree.process_frame
+	await _tree.process_frame
+	var list: ScrollContainer = game.screens.find_children("*", "ScrollContainer", true, false)[0]
+	var accept: Button = list.find_children("*", "Button", true, false)[1]
+	var from := accept.get_global_rect().get_center()
+	_touch(game, from, true)
+	for i in 12:
+		var move := InputEventMouseMotion.new()
+		move.position = from - Vector2(0, 10.0 * (i + 1))
+		move.global_position = move.position
+		move.relative = Vector2(0, -10)
+		move.button_mask = MOUSE_BUTTON_MASK_LEFT
+		game.get_viewport().push_input(move, true)
+	_touch(game, from - Vector2(0, 120), false)
+	check(list.scroll_vertical > 40, "the list follows the finger (%d px)" % list.scroll_vertical)
+	check(game.save.job.is_empty(), "scrolling does not press the button")
+	game.open_map()
+	await _tree.process_frame
+	await _tree.process_frame
+	var close: Button = game.screens.find_children("*", "ScrollContainer", true, false)[0].find_children("*", "Button", true, false)[0]
+	_touch(game, close.get_global_rect().get_center(), true)
+	_touch(game, close.get_global_rect().get_center(), false)
+	check(game.playing, "a tap still presses a button")
+	_tree.root.size = size
+
+
+func _touch(game: Game, at: Vector2, down: bool) -> void:
+	var e := InputEventMouseButton.new()
+	e.button_index = MOUSE_BUTTON_LEFT
+	e.position = at
+	e.global_position = at
+	e.pressed = down
+	e.button_mask = MOUSE_BUTTON_MASK_LEFT if down else 0
+	game.get_viewport().push_input(e, true)
+
+
+func _dealer(game: Game) -> void:
+	check(game.save.owned == ["turbo"], "starts with one truck")
+	game.choose_truck("mula")
+	check(game.truck.spec.id == "turbo", "nobody lends a truck")
+	var next := game.next_truck()
+	check(next.id == "troque" and next.price > 0, "the next one to save for")
+	game.save.money = next.price - 1
+	game.buy_truck("troque")
+	check(game.save.money == next.price - 1 and "troque" not in game.save.owned, "no credit for trucks")
+	check(SaveGame.pesos(1) in game._savings() and next.title in game._savings(), "says what is missing: " + game._savings())
+	game.save.money = next.price + 7
+	game.buy_truck("troque")
+	check(game.save.money == 7 and game.truck.spec.id == "troque", "pays and drives it away")
+	game.buy_truck("troque")
+	check(game.save.owned.count("troque") == 1 and game.save.money == 7, "the same truck is not sold twice")
+	var net := game.world.net
+	game.accept_job(JobBoard.make(net, "sugar", net.site("saman"), net.site("cafe"), 16.0))
+	game.open_shop()
+	game.save.money = TruckSpec.of("mula").price
+	game.buy_truck("mula")
+	check(game.truck.spec.id == "troque" and not game.save.job.is_empty(), "buying does not drop the trip")
+	check(game.next_truck() == null and game._savings() == "", "nothing left to buy")
+	game.drop_job()
+	game.open_shop()
+	game.save.money = TruckSpec.CHIVA_PRICE - 1
+	game.toggle_chiva()
+	check(int(game.save.chiva.troque) == 0, "the painter does not work for free")
+	game.save.money = TruckSpec.CHIVA_PRICE + 500
+	for expected: int in [1, 2, 1]:
+		game.toggle_chiva()
+		check(int(game.save.chiva.troque) == expected and game.save.money == 500, "the drawings are paid once: %d" % expected)
 
 
 func _cab(game: Game) -> void:
@@ -142,11 +218,24 @@ func _save(game: Game) -> void:
 	game.store()
 	var loaded := SaveGame.restore()
 	check(loaded.money == 4321 and loaded.pose.size() == 4, "progress survives a restart")
+	check(loaded.owned == TruckSpec.IDS, "and so do the trucks")
+	_save_from_0_2()
 	var f := FileAccess.open(SaveGame.path, FileAccess.WRITE)
 	f.store_string("{ broken")
 	f.close()
 	check(SaveGame.restore().money == 120, "a broken save starts a new game")
 	check(SaveGame.pesos(1234567) == "$1.234.567.000" and SaveGame.pesos(-20) == "-$20.000", "money format")
+
+
+## In version 0.2 the three trucks were free and nothing was written about them.
+func _save_from_0_2() -> void:
+	for case: Array in [["mula", 1.0, ["turbo", "mula"]], ["turbo", 1.0, ["turbo"]], ["turbo", 0.4, ["turbo", "troque"]]]:
+		var old := {"version": 1, "money": 900, "truck": case[0], "fuel": {"turbo": 0.5, "troque": case[1], "mula": 1.0}}
+		var f := FileAccess.open(SaveGame.path, FileAccess.WRITE)
+		f.store_string(JSON.stringify(old))
+		f.close()
+		var save := SaveGame.restore()
+		check(save.owned == case[2] and save.truck == case[0] and save.money == 900, "an old save keeps its trucks: %s" % [save.owned])
 
 
 func _every_text_is_translated() -> void:

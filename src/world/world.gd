@@ -6,7 +6,8 @@ extends Node3D
 signal progress(ratio: float)
 
 const TERRAIN_BLOCK := 30          ## Cells per terrain chunk (240 m).
-const VIEW_LIMIT := 420.0          ## Terrain further than this from any road is not built.
+const VIEW_LIMIT := 420.0          ## Further than this from any road, the ground is drawn with large triangles.
+const FAR_CELLS := 5               ## Side of those large pieces, in cells.
 const ROAD_PIECE := 56             ## Samples in each piece of road, about 110 m.
 const ROAD_SIGHT := 900.0          ## Further than this they are not drawn.
 const CROP_SIGHT := 260.0
@@ -16,21 +17,19 @@ const PLAYING_SLICE := 4           ## The same once the game is on screen: it ha
 const GRASS_VALLEY := [0x9AB652, 0x86A747, 0xB3BA58, 0x749942, 0xA7A24F]
 const GRASS_HILL := [0x5F9A3C, 0x4B8A3A, 0x6FA646, 0x3F7A3A, 0x86AD4C]
 const GRASS_MIST := [0x3E8A4C, 0x2F7A45, 0x4E9A50, 0x2B6B42, 0x5FA85A]
-const PORT_WALLS := [0x2FA4A8, 0xE8794A, 0xF2C14E, 0x5B8DD6, 0xE58FA6]
 const CONTAINERS := [0xB23A2A, 0x1F5FA8, 0xE09F1E, 0x2E8B57, 0x8A8F94]
 const CROPS := {"vines": "vine", "pines": "pineapple", "mist": "heliconia"}   ## The valley has cane below and coffee above.
-const HOUSE_WALLS := [0xF3EEDD, 0xF6E3B4, 0xDCE9E6, 0xF2D3C2, 0xE8E4F0]
-const HOUSE_TRIM := [0x1E7A46, 0xC97B12, 0x2A62A8, 0x7A3FA0, 0xB23A2A, 0x0F8A8A]
+const COBBLES := [0x8B8478, 0x867F73, 0x908A7E]   ## Paving stones of the towns.
 
 var net := RoadNetwork.new()
 var terrain := Terrain.new(net)
 var obstacles := ObstacleGrid.new()
-var lamps: Array[Node3D] = []
+var plots := Plots.new()
+var towns := Towns.new()
 var complete := false              ## True when finish() has added the last piece.
 
 var _rng := RandomNumberGenerator.new()
 var _solid := StandardMaterial3D.new()
-var _built := {}                   ## 32 m cell -> Array[Vector3] of x, z, radius: keeps props from overlapping.
 var _signal_heads: Array[MeshInstance3D] = []
 var _hit := RoadHit.new()
 var _later: Array[Callable] = []
@@ -47,16 +46,17 @@ func build(eye: Vector2) -> void:
 	_solid.metallic_specular = 0.0
 	terrain.load_baked()
 	terrain.place_rails(_rng)
+	add_child(towns)
+	towns.setup(self, _solid, eye)
 	var steps: Array[Callable] = []
 	for iz in range(0, terrain.nz - 1, TERRAIN_BLOCK):
 		for ix in range(0, terrain.nx - 1, TERRAIN_BLOCK):
 			steps.append(_terrain_block.bind(ix, iz))
-	steps.append_array([_river, _lake_and_sea, _junctions, _bridges, _waterfall, _harbour])
+	steps.append_array([_far_ground, _river, _lake_and_sea, _junctions, _bridges, _waterfall, _harbour])
 	for s in net.sites:
 		steps.append(_yard.bind(s))
-	for r in net.roads:
-		steps.append(_houses_along.bind(r))
-	steps.append_array([_farmhouses, _road_signs, _traffic_lights, _trees, _far_mountains])
+	steps.append_array(towns.steps())
+	steps.append_array([_road_signs, _traffic_lights, _trees, _far_mountains])
 	var pieces: Array[Dictionary] = []
 	for r in net.roads:
 		for start in range(0, r.count, ROAD_PIECE):
@@ -69,6 +69,11 @@ func build(eye: Vector2) -> void:
 		(steps if p.away < 0.0 else _later).append(p.build)
 	await _work(steps, LOADING_SLICE, true)
 	progress.emit(1.0)
+
+
+## Something else that finish() has to build.
+func later(step: Callable) -> void:
+	_later.push_front(step)
 
 
 ## Adds the rest little by little, the closest first, while the game is already on screen.
@@ -193,6 +198,65 @@ func _terrain_block(ix0: int, iz0: int) -> void:
 	_add_mesh(MeshBuilder.from_arrays(points, normals, colors), 0.0, false)
 
 
+## The land nobody can reach. Without it, the last hill in sight would float in the sky.
+func _far_ground() -> void:
+	var t := terrain
+	var wide := ceili((t.nx - 1) / float(FAR_CELLS))
+	var deep := ceili((t.nz - 1) / float(FAR_CELLS))
+	var missing := PackedByteArray()      # How many cells of each piece are beyond the limit.
+	missing.resize(wide * deep)
+	for iz in t.nz - 1:
+		for ix in t.nx - 1:
+			if t.road_dist[iz * t.nx + ix] > VIEW_LIMIT:
+				missing[iz / FAR_CELLS * wide + ix / FAR_CELLS] += 1
+	var whole := FAR_CELLS * FAR_CELLS
+	var b := MeshBuilder.new()
+	for gz in deep:
+		for gx in wide:
+			var g := gz * wide + gx
+			var ix := gx * FAR_CELLS
+			var iz := gz * FAR_CELLS
+			if missing[g] == 0:
+				continue
+			if missing[g] < whole:
+				for k in whole:
+					_far_cell(b, ix + k % FAR_CELLS, iz + k / FAR_CELLS)
+				continue
+			# A fan around the middle. Next to small cells its edge follows every one of them, to leave no cracks.
+			var edge: Array[Vector3] = []
+			for side: Array in [[ix, iz, 1, 0, gz > 0 and missing[g - wide] < whole],
+					[ix + FAR_CELLS, iz, 0, 1, gx < wide - 1 and missing[g + 1] < whole],
+					[ix + FAR_CELLS, iz + FAR_CELLS, -1, 0, gz < deep - 1 and missing[g + wide] < whole],
+					[ix, iz + FAR_CELLS, 0, -1, gx > 0 and missing[g - 1] < whole]]:
+				for k in (FAR_CELLS if side[4] else 1):
+					edge.append(_ground_point(side[0] + side[2] * k, side[1] + side[3] * k))
+			var middle := _ground_point(ix + FAR_CELLS / 2, iz + FAR_CELLS / 2)
+			var color := _far_color(middle)
+			for k in edge.size():
+				b.tri(middle, edge[k], edge[(k + 1) % edge.size()], color)
+	_add(b, 0.0, false)
+
+
+func _far_cell(b: MeshBuilder, ix: int, iz: int) -> void:
+	if ix >= terrain.nx - 1 or iz >= terrain.nz - 1 or terrain.road_dist[iz * terrain.nx + ix] <= VIEW_LIMIT:
+		return
+	var a := _ground_point(ix, iz)
+	var c := _ground_point(ix + 1, iz + 1)
+	var color := _far_color(a)
+	b.tri(a, c, _ground_point(ix, iz + 1), color)
+	b.tri(a, _ground_point(ix + 1, iz), c, color)
+
+
+func _ground_point(ix: int, iz: int) -> Vector3:
+	return Vector3(terrain.origin.x + ix * Terrain.CELL, terrain.heights[iz * terrain.nx + ix], terrain.origin.y + iz * Terrain.CELL)
+
+
+func _far_color(p: Vector3) -> Color:
+	var codes := GRASS_VALLEY if p.y < 24.0 else (GRASS_MIST if p.x > 210.0 else GRASS_HILL)
+	var color := MathX.rgb(codes[absi(floori(p.x / 74.0) * 7 + floori((p.z + p.x * 0.2) / 58.0) * 13) % 5])
+	return color.lerp(MathX.rgb(0x8B9A5C), MathX.ease01((p.y - 200.0) / 90.0) * 0.5) * 0.86
+
+
 static func _colors(codes: Array) -> PackedColorArray:
 	return PackedColorArray(codes.map(func(c: int) -> Color: return MathX.rgb(c)))
 
@@ -275,6 +339,8 @@ func _road_piece(r: RoadSegment, start: int) -> void:
 	var gravel := MathX.rgb(0x9B8560)
 	var verge := MathX.rgb(0x7C9B48)
 	var pavement := MathX.rgb(0xB5B1A4)
+	var tiles := [MathX.rgb(0xC6BAA0), MathX.rgb(0xBEB197)]
+	var cobbles := COBBLES.map(MathX.rgb)
 	var yellow := MathX.rgb(0xF2B60D)
 	var white := MathX.rgb(0xE9E6DA)
 	var steel := MathX.rgb(0xC9CDD0)
@@ -283,7 +349,11 @@ func _road_piece(r: RoadSegment, start: int) -> void:
 		var s := k * r.step
 		var inner := minf(s, r.length - s - r.step)
 		var w := r.half_width
-		_strip(b, r, k, -w, w, 0.0, 0.0, (earth if r.dirt else asphalt)[(k >> 2) & 1])
+		if r.town:
+			for lane in 4:
+				_strip(b, r, k, w * (lane * 0.5 - 1.0), w * (lane * 0.5 - 0.5), 0.0, 0.0, cobbles[(k * 5 + lane * 2) % 7 % 3])
+		else:
+			_strip(b, r, k, -w, w, 0.0, 0.0, (earth if r.dirt else asphalt)[(k >> 2) & 1])
 		if r.dirt:
 			for lane: float in [-1.35, 1.35]:
 				_strip(b, r, k, lane - 0.42, lane + 0.42, 0.02, 0.02, rut)
@@ -294,18 +364,20 @@ func _road_piece(r: RoadSegment, start: int) -> void:
 				_side(b, r, k, side, w, w + 1.5, 0.0, 0.0, pavement)
 			elif r.town and yard == null:
 				if inner > 11.0:
-					_side(b, r, k, side, w, w + 2.3, 0.13, 0.13, pavement)
+					_side(b, r, k, side, w, w + Towns.FRONT + 0.1, 0.13, 0.13, tiles[k & 1])
 					_side(b, r, k, side, w - 0.02, w, 0.0, 0.13, white)
-				_side(b, r, k, side, w + 2.3, w + 7.0, 0.1, -0.7, verge)
+				_side(b, r, k, side, w + Towns.FRONT, w + 7.0, 0.1, -0.7, verge)
 			else:
 				_side(b, r, k, side, w, w + 1.7, -0.02, -0.05, asphalt[0] if yard else gravel)
 				if yard == null:
 					_side(b, r, k, side, w + 1.7, w + 7.0, -0.05, -0.75, verge)
-			if not r.dirt and inner > 13.0:
+			if not r.dirt and not r.town and inner > 13.0:
 				_side(b, r, k, side, w - 0.42, w - 0.27, 0.035, 0.035, white)
 			if net.has_rail(r.offset + k, side) and net.has_rail(r.offset + k + 1, side) and not net.on_bridge(r.offset + k):
 				_rail(b, r, k, side, w + 1.75, steel)
-		if not r.dirt and inner > 13.0:
+		if r.town and inner > 13.0:
+			_strip(b, r, k, -0.16, 0.16, 0.02, 0.02, tiles[k & 1])
+		elif not r.dirt and inner > 13.0:
 			if absf(net.curvatures[r.offset + k]) > 0.012:
 				_strip(b, r, k, -0.22, -0.1, 0.035, 0.035, yellow)
 				_strip(b, r, k, 0.1, 0.22, 0.035, 0.035, yellow)
@@ -347,16 +419,17 @@ func _rail(b: MeshBuilder, r: RoadSegment, k: int, side: int, d: float, color: C
 
 func _junctions() -> void:
 	var b := MeshBuilder.new()
-	var asphalt := MathX.rgb(0x4D5053)
 	for key: String in net.junctions:
 		var j: Dictionary = net.junctions[key]
+		var urban: bool = j.out.any(func(e: int) -> bool: return net.roads[e].town)
+		var floor_color := MathX.rgb(COBBLES[0] if urban else 0x4D5053)
 		var c := Vector3(j.x, j.y + 0.012, j.z)
 		for i in 20:
 			var a := TAU * i / 20.0
 			var e := TAU * (i + 1) / 20.0
 			var p := c + Vector3(cos(a), 0, sin(a)) * 8.2
 			var q := c + Vector3(cos(e), 0, sin(e)) * 8.2
-			b.floor_quad(c, p, q, c, asphalt)
+			b.floor_quad(c, p, q, c, floor_color)
 	_add(b, 900.0, false)
 
 
@@ -527,7 +600,7 @@ func _wall_box(b: MeshBuilder, t: Transform3D, heading: float, center: Vector3, 
 	b.box(t, center, size, color)
 	var p := t * center
 	obstacles.add_box(p.x, p.z, heading, size.x / 2.0, size.z / 2.0)
-	_occupy(Vector3(p.x, p.z, maxf(size.x, size.z) / 2.0))
+	plots.take(p.x, p.z, maxf(size.x, size.z) / 2.0)
 
 
 func _depot(b: MeshBuilder, t: Transform3D, s: Site, paint: Color) -> void:
@@ -593,103 +666,7 @@ func _sign(text: String, at_point: Vector3, heading: float, color: Color, size :
 	board.add_child(label)
 
 
-# --- Towns and countryside --------------------------------------------------------------------------
-
-func _occupy(spot: Vector3) -> void:
-	_built.get_or_add(Vector2i(floori(spot.x / 32.0), floori(spot.y / 32.0)), []).append(spot)
-
-
-func _free(x: float, z: float, radius: float) -> bool:
-	var cx := floori(x / 32.0)
-	var cz := floori(z / 32.0)
-	for ix in range(cx - 1, cx + 2):
-		for iz in range(cz - 1, cz + 2):
-			for h: Vector3 in _built.get(Vector2i(ix, iz), []):
-				if absf(h.x - x) < h.z + radius and absf(h.y - z) < h.z + radius:
-					return false
-	return true
-
-
-func _houses_along(r: RoadSegment) -> void:
-	if not r.town:
-		return
-	var b := MeshBuilder.new()
-	for side: int in [-1, 1]:
-		var s := 24.0
-		while s < r.length - 24.0:
-			var width := _rng.randf_range(8.0, 12.0)
-			var depth := _rng.randf_range(7.0, 9.0)
-			var p := net.at(r.index, s, side * (r.half_width + 3.4 + depth / 2.0))
-			net.near(p.x, p.z, _hit)
-			var clear := _hit.dist > r.half_width + depth / 2.0 + 1.5
-			if clear and net.pad_at(p.x, p.z, 9.0) == null and _free(p.x, p.z, width / 2.0 - 1.0):
-				if r.a == "P1":
-					_stilt_house(b, p.x, p.y, p.z, p.heading, side, depth, width)
-				else:
-					_house(b, p.x, p.y, p.z, p.heading, side, depth, width, 2 if _rng.randf() < 0.35 else 1)
-			s += width + _rng.randf_range(0.3, 1.6)
-	_add(b, 520.0)
-
-
-## Bahareque house: white walls, coloured skirting, red tile roof. `side` says where the street is.
-func _house(b: MeshBuilder, x: float, y: float, z: float, heading: float, side: int, depth: float, width: float, floors: int) -> void:
-	var wall := MathX.rgb(HOUSE_WALLS[_rng.randi() % HOUSE_WALLS.size()])
-	var trim := MathX.rgb(HOUSE_TRIM[_rng.randi() % HOUSE_TRIM.size()])
-	var t := frame(x, y, z, heading)
-	var h := 3.1 * floors
-	b.box(t, Vector3(0, h / 2.0 - 0.6, 0), Vector3(depth, h + 1.2, width), wall)
-	b.box(t, Vector3(0, 0.45, 0), Vector3(depth + 0.08, 0.9, width + 0.08), trim)
-	b.box(t, Vector3(0, h + 0.75, 0), Vector3(depth + 1.4, 1.5, width + 1.0), MathX.rgb(0xB9502E), Vector2(0.08, 0.72))
-	var face := (depth / 2.0 + 0.03) * side
-	for level in floors:
-		for k: float in [-0.3, 0.3]:
-			b.box(t, Vector3(face, 1.75 + level * 3.1, width * k), Vector3(0.1, 1.2, 1.1), trim)
-			b.box(t, Vector3(face * 1.004, 1.75 + level * 3.1, width * k), Vector3(0.12, 0.9, 0.8), MathX.rgb(0x3C5560))
-	b.box(t, Vector3(face, 1.15, 0), Vector3(0.12, 2.2, 1.1), trim.darkened(0.15))
-	obstacles.add_box(x, z, heading, depth / 2.0, width / 2.0)
-	_occupy(Vector3(x, z, maxf(depth, width) / 2.0))
-
-
-## Painted plank house on stilts with a zinc roof, like the ones on the Pacific coast.
-func _stilt_house(b: MeshBuilder, x: float, y: float, z: float, heading: float, side: int, depth: float, width: float) -> void:
-	var wall := MathX.rgb(PORT_WALLS[_rng.randi() % PORT_WALLS.size()])
-	var trim := MathX.rgb(0xF5F1E4)
-	var t := frame(x, y, z, heading)
-	for px: float in [-0.42, 0.42]:
-		for pz: float in [-0.42, 0.0, 0.42]:
-			b.box(t, Vector3(depth * px, 0.2, width * pz), Vector3(0.28, 2.6, 0.28), MathX.rgb(0x6B4F37))
-	b.box(t, Vector3(0, 1.5, 0), Vector3(depth + 1.4, 0.2, width + 0.4), MathX.rgb(0x8A6540))
-	b.box(t, Vector3(0, 3.0, 0), Vector3(depth, 2.8, width), wall)
-	b.box(t, Vector3(0, 5.0, 0), Vector3(depth + 1.8, 1.2, width + 0.9), MathX.rgb([0x9AA5A8, 0xB06A4A][_rng.randi() % 2]), Vector2(0.06, 0.9))
-	var face := (depth / 2.0 + 0.04) * side
-	for k: float in [-0.3, 0.3]:
-		b.box(t, Vector3(face, 3.1, width * k), Vector3(0.12, 1.2, 1.2), trim)
-		b.box(t, Vector3(face * 1.004, 3.1, width * k), Vector3(0.14, 0.9, 0.9), MathX.rgb(0x2F4A55))
-	b.box(t, Vector3(face, 2.6, 0), Vector3(0.14, 2.0, 1.0), wall.darkened(0.35))
-	for step in 3:
-		b.box(t, Vector3(face + side * (0.9 + step * 0.4), 1.2 - step * 0.45, 0), Vector3(0.45, 0.14, 1.5), MathX.rgb(0x8A6540))
-	obstacles.add_box(x, z, heading, depth / 2.0, width / 2.0)
-	_occupy(Vector3(x, z, maxf(depth, width) / 2.0))
-
-
-func _farmhouses() -> void:
-	var b := MeshBuilder.new()
-	for _i in 90:
-		var k := _rng.randi() % net.xs.size()
-		var r := net.roads[net.owners[k]]
-		if r.town or r.dirt or absf(net.grades[k]) > 0.05:
-			continue
-		var side := 1 if _rng.randf() < 0.5 else -1
-		var d := side * _rng.randf_range(22.0, 36.0)
-		var x := net.xs[k] - cos(net.headings[k]) * d
-		var z := net.zs[k] + sin(net.headings[k]) * d
-		var y := terrain.height(x, z)
-		net.near(x, z, _hit)
-		if _hit.dist < 19.0 or y < -0.6 or absf(y - net.ys[k]) > 5.0 or net.pad_at(x, z, 14.0) or not _free(x, z, 7.0):
-			continue
-		_house(b, x, y + 0.3, z, net.headings[k], -side, 7.0, 9.0, 1)
-	_add(b, 900.0)
-
+# --- Signs and traffic lights -----------------------------------------------------------------------
 
 func _road_signs() -> void:
 	var b := MeshBuilder.new()
@@ -755,7 +732,7 @@ func show_signals(axis: int, phase: int) -> void:
 # --- Vegetation -------------------------------------------------------------------------------------
 
 func _trees() -> void:
-	var kinds: Array[ArrayMesh] = [_saman(), _bush_tree(), _palm(), _yarumo(), _fern(), _mangrove()]
+	var kinds: Array[ArrayMesh] = [_saman(), bush_tree(), palm(), _yarumo(), _fern(), _mangrove()]
 	var spots: Array = [{}, {}, {}, {}, {}, {}]
 	for i in range(0, net.xs.size(), 3):
 		var r := net.roads[net.owners[i]]
@@ -767,7 +744,7 @@ func _trees() -> void:
 			var x := net.xs[i] - cos(net.headings[i]) * d
 			var z := net.zs[i] + sin(net.headings[i]) * d
 			net.near(x, z, _hit)
-			if (_hit.edge >= 0 and _hit.dist < _hit.half_width + 4.2) or net.pad_at(x, z, 4.0) or not _free(x, z, 3.0):
+			if (_hit.edge >= 0 and _hit.dist < _hit.half_width + 4.2) or net.pad_at(x, z, 4.0) or not plots.is_free(x, z, 3.0):
 				continue
 			var y := terrain.height(x, z)
 			if y < -1.0:
@@ -812,7 +789,7 @@ func _crops_piece(r: RoadSegment, start: int) -> void:
 				var y := terrain.height(x, z)
 				if y < -0.5 or ((y >= 30.0 or place != "valley") and (i + row) % 2 == 0):
 					continue
-				if terrain.clearance(x, z) < RoadData.LANE_HALF_WIDTH + 7.0 or net.pad_at(x, z, 3.0) or not _free(x, z, 2.0):
+				if terrain.clearance(x, z) < RoadData.LANE_HALF_WIDTH + 7.0 or net.pad_at(x, z, 3.0) or not plots.is_free(x, z, 2.0):
 					continue
 				var kind := crop if crop else ("cane" if y < 30.0 else "coffee")
 				if (kind == "heliconia" and row > 2) or (kind == "pineapple" and Terrain.lake_ratio(x, z) <= 1.1):
@@ -826,7 +803,7 @@ func _crops_piece(r: RoadSegment, start: int) -> void:
 	for kind: String in spots:
 		if not _plants.has(kind):
 			_plants[kind] = call("_" + kind)
-		_plant(_plants[kind], spots[kind], 220.0 if kind in ["pineapple", "heliconia"] else CROP_SIGHT, false)
+		plant(_plants[kind], spots[kind], 220.0 if kind in ["pineapple", "heliconia"] else CROP_SIGHT, false)
 
 
 func _bucket(spots: Dictionary, x: float, z: float) -> Array:
@@ -835,11 +812,11 @@ func _bucket(spots: Dictionary, x: float, z: float) -> Array:
 
 func _scatter(mesh: ArrayMesh, spots: Dictionary, distance: float, shadows: bool) -> void:
 	for cell: Vector2i in spots:
-		_plant(mesh, spots[cell], distance, shadows)
+		plant(mesh, spots[cell], distance, shadows)
 
 
 ## Many copies of the same plant, drawn in one go.
-func _plant(mesh: ArrayMesh, list: Array, distance: float, shadows: bool) -> void:
+func plant(mesh: ArrayMesh, list: Array, distance: float, shadows: bool) -> void:
 	var mid: Vector3 = list[list.size() / 2].origin
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
@@ -869,7 +846,7 @@ func _saman() -> ArrayMesh:
 	return b.mesh()
 
 
-func _bush_tree() -> ArrayMesh:
+func bush_tree() -> ArrayMesh:
 	var b := MeshBuilder.new()
 	var t := Transform3D()
 	b.prism(t, Vector3.ZERO, 2.2, 0.24, 0.18, 5, MathX.rgb(0x6B4F37))
@@ -878,7 +855,7 @@ func _bush_tree() -> ArrayMesh:
 	return b.mesh()
 
 
-func _palm() -> ArrayMesh:
+func palm() -> ArrayMesh:
 	var b := MeshBuilder.new()
 	b.prism(Transform3D(), Vector3.ZERO, 8.0, 0.24, 0.15, 5, MathX.rgb(0x9A8767))
 	for i in 7:

@@ -50,6 +50,7 @@ static func theme() -> Theme:
 	t.set_color("font_hover_color", "Button", WHITE)
 	t.set_color("font_pressed_color", "Button", WHITE)
 	t.set_color("font_focus_color", "Button", WHITE)
+	t.set_color("font_disabled_color", "Button", MUTED.darkened(0.25))
 	return t
 
 
@@ -74,12 +75,27 @@ static func button(text: String, action: Callable, primary := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 56)
+	# Lets a finger that lands on the button still scroll the list behind it.
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.pressed.connect(action)
 	if primary:
 		for state: Array in [["normal", YELLOW], ["hover", YELLOW.lightened(0.15)], ["pressed", YELLOW.darkened(0.15)]]:
 			b.add_theme_stylebox_override(state[0], box(state[1], 12, 12))
 		for key: String in ["font_color", "font_hover_color", "font_pressed_color", "font_focus_color"]:
 			b.add_theme_color_override(key, INK_SOLID)
+	return b
+
+
+static func bar(value: float, height := 10) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.custom_minimum_size.y = height
+	b.show_percentage = false
+	b.max_value = 1.0
+	b.step = 0.0
+	b.value = value
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_theme_stylebox_override("background", box(CARD, height / 2, 0))
+	b.add_theme_stylebox_override("fill", box(YELLOW, height / 2, 0))
 	return b
 
 
