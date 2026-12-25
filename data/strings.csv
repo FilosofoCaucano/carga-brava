@@ -1,5 +1,5 @@
 keys,es,en,pt
-subtitle,Un mapa libre entre el valle y la montaña.,"An open map between the valley and the mountains.",Um mapa livre entre o vale e a montanha.
+subtitle,"Un mapa libre, de los cafetales al Pacífico.","An open map, from the coffee hills to the Pacific.","Um mapa livre, dos cafezais ao Pacífico."
 loading,Haciendo las montañas…,Raising the mountains…,Fazendo as montanhas…
 drive,Conducir,Drive,Dirigir
 continue,Seguir,Continue,Continuar
@@ -16,6 +16,7 @@ pick_up_at,Recoge en,Pick up at,Carrega em
 deliver_at,Entrega en,Deliver to,Entrega em
 hard_climb,subida dura,steep climb,subida dura
 fragile,frágil,fragile,frágil
+urgent,urgente,urgent,urgente
 straight,Sigue derecho,Go straight,Siga em frente
 left,A la izquierda,Turn left,À esquerda
 right,A la derecha,Turn right,À direita
@@ -42,6 +43,12 @@ steering,Dirección,Steering,Direção
 slide,Deslizar,Slide,Deslizar
 arrows,Flechas,Arrows,Setas
 sound,Sonido,Sound,Som
+tilt,Inclinar,Tilt,Inclinar
+radio,Radio,Radio,Rádio
+radio_off,Radio apagado,Radio off,Rádio desligado
+genre_cumbia,Cumbia,Cumbia,Cumbia
+genre_bambuco,Bambuco,Bambuco,Bambuco
+genre_currulao,Currulao,Currulao,Currulao
 on,Sí,On,Sim
 off,No,Off,Não
 language,Idioma,Language,Idioma
@@ -50,7 +57,7 @@ cam_0,Atrás,Chase,Atrás
 cam_1,Cabina,Cab,Cabine
 cam_2,Aérea,Aerial,Aérea
 back_to_game,Volver al juego,Back to the game,Voltar ao jogo
-keys_help,"En PC: flechas o WASD, F para la Fuerza, C cámara, H pito, M mapa. También sirve un control.","On PC: arrows or WASD, F low gear, C camera, H horn, M map. Gamepads work too.","No PC: setas ou WASD, F para a Força, C câmera, H buzina, M mapa. Controle também funciona."
+keys_help,"En PC: flechas o WASD, F para la Fuerza, C cámara, H pito, R radio, M mapa. También sirve un control.","On PC: arrows or WASD, F low gear, C camera, H horn, R radio, M map. Gamepads work too.","No PC: setas ou WASD, F para a Força, C câmera, H buzina, R rádio, M mapa. Controle também funciona."
 empty,vacío,empty,vazio
 no_trip,sin viaje,no trip,sem viagem
 bonus_lost,se pasó,too late,passou
@@ -111,3 +118,7 @@ cargo_move,Trasteo,House move,Mudança
 cargo_steel,Acero,Steel,Aço
 cargo_coffee,Café,Coffee,Café
 cargo_milk,Leche,Milk,Leite
+cargo_grapes,Uva,Grapes,Uva
+cargo_pineapple,Piña,Pineapple,Abacaxi
+cargo_container,Contenedor,Container,Contêiner
+cargo_fish,Pescado,Fish,Peixe

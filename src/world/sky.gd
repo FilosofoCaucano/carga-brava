@@ -9,11 +9,11 @@ const SUN_GAIN := 0.62
 const AMBIENT_GAIN := 0.42
 ## hour, sky top, horizon, sunlight, sun energy, ambient energy
 const KEYS := [
-	[0.0, 0x070D1D, 0x16213A, 0x9DB8FF, 0.12, 0.35], [4.8, 0x0D1730, 0x2B3654, 0x9DB8FF, 0.12, 0.38],
+	[0.0, 0x0A1330, 0x1E2D52, 0x9DB8FF, 0.3, 0.8], [4.8, 0x0D1730, 0x2B3654, 0x9DB8FF, 0.3, 0.8],
 	[6.0, 0x5D7FB4, 0xF3C49A, 0xFFB978, 0.7, 0.6], [7.6, 0x5FA0D2, 0xDFE6DC, 0xFFE3BD, 1.15, 0.8],
 	[12.0, 0x4F9AD4, 0xCFE3E6, 0xFFF4DD, 1.3, 0.9], [16.0, 0x5FA0D0, 0xDDE2D2, 0xFFE6C0, 1.2, 0.82],
-	[17.7, 0x5A76AE, 0xF4B988, 0xFFA05E, 0.9, 0.65], [18.9, 0x1D2A4E, 0x5E5570, 0x9DB8FF, 0.16, 0.45],
-	[20.0, 0x070D1D, 0x16213A, 0x9DB8FF, 0.12, 0.35], [24.0, 0x070D1D, 0x16213A, 0x9DB8FF, 0.12, 0.35],
+	[17.7, 0x5A76AE, 0xF4B988, 0xFFA05E, 0.9, 0.65], [18.9, 0x1D2A4E, 0x5E5570, 0x9DB8FF, 0.3, 0.7],
+	[20.0, 0x0A1330, 0x1E2D52, 0x9DB8FF, 0.3, 0.8], [24.0, 0x0A1330, 0x1E2D52, 0x9DB8FF, 0.3, 0.8],
 ]
 
 var clock := 8.0
@@ -114,6 +114,9 @@ func paint(focus: Vector3, eye: Vector3) -> void:
 	# Mountain mist, thicker at dawn and dusk.
 	var high := MathX.ease01((focus.y - 150.0) / 80.0)
 	var mist := 0.18 + 0.5 * MathX.ease01(1.0 - absf(clock - 6.5) / 2.2) + 0.4 * MathX.ease01(1.0 - absf(clock - 18.6) / 1.8)
+	if focus.x > 210.0:      # The cloud forest on the way to the Pacific is never quite clear.
+		high = MathX.ease01((focus.y - 22.0) / 35.0) * (1.0 - 0.55 * MathX.ease01((focus.y - 92.0) / 14.0))
+		mist += 0.24
 	var haze := maxf(rain * 0.55, high * mist)
 	_env.fog_light_color = horizon
 	_env.fog_depth_begin = lerpf(150.0, 18.0, haze)

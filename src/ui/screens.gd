@@ -139,9 +139,16 @@ func show_pause() -> void:
 	var col := _card(640)
 	col.add_child(UiKit.label(tr("paused"), 36, 800))
 	var save: SaveGame = game.save
-	_option_row(col, tr("steering"), [["slide", tr("slide")], ["arrows", tr("arrows")]], save.steering, game.set_steering)
+	var ways := [["slide", tr("slide")], ["arrows", tr("arrows")]]
+	if TiltSteering.available():
+		ways.append(["tilt", tr("tilt")])
+	_option_row(col, tr("steering"), ways, save.steering, game.set_steering)
 	_option_row(col, tr("camera"), [[0, tr("cam_0")], [1, tr("cam_1")], [2, tr("cam_2")]], save.camera, game.set_camera)
 	_option_row(col, tr("sound"), [[true, tr("on")], [false, tr("off")]], save.sound, game.set_sound)
+	var stations := [[0, tr("off")]]
+	for i in Radio.STATIONS.size():
+		stations.append([i + 1, tr(Radio.STATIONS[i].genre)])
+	_option_row(col, tr("radio"), stations, save.radio, game.set_radio)
 	_option_row(col, tr("language"), [["es", "Español"], ["en", "English"], ["pt", "Português"]], save.language, game.set_language)
 	col.add_child(UiKit.paragraph(tr("keys_help"), 18))
 	var r := UiKit.row()
@@ -263,6 +270,8 @@ func _job_card(col: VBoxContainer, job: Dictionary, active: bool) -> void:
 	var facts := ("%.1f km" % (job.distance / 1000.0)).replace(".", ",")
 	if JobBoard.CARGO[job.cargo].get("fragile", false):
 		facts += ", " + tr("fragile")
+	if JobBoard.CARGO[job.cargo].get("urgent", false):
+		facts += ", " + tr("urgent")
 	c.add_child(UiKit.label(facts, 18, 500, UiKit.MUTED))
 	if active:
 		c.add_child(UiKit.button(tr("drop_job"), game.drop_job))

@@ -3,6 +3,7 @@ extends Control
 ## Sliding steering control: the knob appears where the thumb lands.
 
 var value := 0.0
+var display_only := false      ## Tilt mode: it shows the wheel, but the thumb does nothing.
 
 var _finger := -1
 var _origin := 0.0
@@ -14,7 +15,7 @@ func _init() -> void:
 
 
 func _input(event: InputEvent) -> void:
-	if not is_visible_in_tree():
+	if display_only or not is_visible_in_tree():
 		return
 	if event is InputEventScreenTouch:
 		if event.pressed and _finger < 0 and get_global_rect().has_point(event.position):

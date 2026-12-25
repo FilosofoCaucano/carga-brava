@@ -29,6 +29,7 @@ func run_async() -> void:
 	_trip(game)
 	_station(game)
 	_workshop(game)
+	_cab(game)
 	_accidents(game)
 	_save(game)
 	_every_text_is_translated()
@@ -86,6 +87,32 @@ func _workshop(game: Game) -> void:
 	for id: String in TruckSpec.IDS:
 		game.choose_truck(id)
 		check(game.truck.spec.id == id, "switches to " + id)
+
+
+func _cab(game: Game) -> void:
+	game.play()
+	var first := game.save.radio
+	check(first == game.radio.station, "the radio starts on the saved station")
+	for _i in Radio.STATIONS.size() + 1:
+		game.next_station()
+		check(game.radio.station == game.save.radio, "tunes station %d" % game.save.radio)
+	check(game.save.radio == first, "goes round all the stations and off")
+	game.pause()
+	check(not game.radio.is_playing(), "silent while paused")
+	game.set_steering("tilt")
+	check(game.hud.steering.visible and game.hud.steering.display_only, "tilt mode shows the wheel but ignores the thumb")
+	game.play()
+	game._read_controls()
+	near(game.truck.steer_input, 0.0, 0.001, "without a sensor the truck goes straight")
+	game.set_steering("slide")
+	check(not game.hud.steering.display_only, "back to sliding")
+	for cargo: String in JobBoard.CARGO:
+		var net := game.world.net
+		var from := net.site(JobBoard.CARGO[cargo].from)
+		game.accept_job(JobBoard.make(net, cargo, from, net.site("berta" if from.id != "berta" else "cafe"), game.truck.spec.capacity))
+		game.load_cargo()
+		check(game.model.is_inside_tree() and game.truck.load_ratio > 0.0, "the body for %s can be built" % cargo)
+	game.drop_job()
 
 
 func _accidents(game: Game) -> void:

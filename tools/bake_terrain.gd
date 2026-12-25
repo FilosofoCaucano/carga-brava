@@ -58,7 +58,7 @@ func _pin_roads() -> void:
 		net.near(t.origin.x + (k % t.nx) * c, t.origin.y + (k / t.nx) * c, hit)
 		t.road_dist[k] = sqrt(best[k]) if hit.edge < 0 else hit.dist
 		road_y[k] = net.ys[i] if hit.edge < 0 else hit.road_y
-		if t.road_dist[k] < net.roads[net.owners[i]].half_width + 7.4:
+		if t.road_dist[k] < net.roads[net.owners[i]].half_width + 7.4 and not net.on_bridge(i):
 			t.fixed[k] = 1
 			t.heights[k] = road_y[k] - 0.6
 
@@ -91,8 +91,17 @@ func _spread_distance() -> void:
 
 func _base_height(x: float, _z: float) -> float:
 	var west := -x
+	if west < 170.0:
+		return _pacific_height(west)
 	var h := 1.0 + MathX.ease01((west - 1130.0) / 780.0) * 225.0 + MathX.ease01((west - 2150.0) / 420.0) * 90.0
 	return h + (MathX.ease01((west - 850.0) / 260.0) * 9.0 if west < 1100.0 else 0.0)
+
+
+## The other bank: flat land, a mountain with a lake on top and the coast.
+func _pacific_height(west: float) -> float:
+	var up := MathX.ease01((-230.0 - west) / 420.0) * 128.0
+	var down := MathX.ease01((-960.0 - west) / 420.0) * 128.0
+	return 1.0 + up - down - MathX.ease01((RoadData.COAST + 45.0 - west) / 60.0) * 9.0
 
 
 func _relax_and_detail() -> void:
@@ -156,10 +165,19 @@ func _add_detail(smooth: PackedFloat32Array) -> void:
 		var ridge := 1.0 - absf(_noise(x / 210.0, z / 210.0)) * 2.0
 		y += hill * MathX.ease01((d - 14.0) / 85.0) * (ridge * 38.0 + _noise(x / 70.0, z / 70.0) * 13.0)
 		y += MathX.ease01((d - 14.0) / 40.0) * _noise(x / 34.0, z / 34.0) * (0.7 + hill * 3.4)
+		var bridge := owner_edge[k] >= 0 and net.on_bridge(owner_edge[k])
 		var to_river := absf(x - Terrain.river_x(z))
-		if to_river < 60.0 and d > 22.0:
+		if to_river < 60.0 and (d > 22.0 or bridge):
 			y = lerpf(-6.5, y, MathX.ease01((to_river - 16.0) / 42.0))
-		if owner_edge[k] >= 0:
+		var lake := Terrain.lake_ratio(x, z)
+		if lake < 2.5:
+			# A bowl for the water, with a rim that slopes down on the outside.
+			var surface: float = RoadData.LAKE.y
+			var rim := surface + 2.2 - maxf(0.0, lake - 1.25) * 125.0
+			y = lerpf(surface - 6.0, maxf(y, rim), MathX.ease01((lake - 0.86) / 0.28))
+		if -x < RoadData.COAST + 40.0 and d > 14.0:
+			y = lerpf(y, -7.0, MathX.ease01((RoadData.COAST + 40.0 + x) / 40.0))
+		if owner_edge[k] >= 0 and not bridge:
 			# Keep banks and ravines within a believable slope next to the road.
 			var out := maxf(0.0, d - 11.0)
 			y = clampf(y, road_y[k] - 0.6 - out * 1.75, road_y[k] - 0.6 + out * 1.1)

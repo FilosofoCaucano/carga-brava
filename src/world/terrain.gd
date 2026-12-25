@@ -65,6 +65,15 @@ func height(x: float, z: float) -> float:
 	return heights[i] + (heights[i + 1] - heights[i]) * u + (heights[i + nx + 1] - heights[i + 1]) * v
 
 
+## Baked distance to the closest road, good to about a metre near it. Much cheaper than RoadNetwork.near().
+func clearance(x: float, z: float) -> float:
+	var fx := clampf((x - origin.x) / CELL, 0.0, nx - 1.01)
+	var fz := clampf((z - origin.y) / CELL, 0.0, nz - 1.01)
+	var i := int(fz) * nx + int(fx)
+	var u := fx - int(fx)
+	return lerpf(lerpf(road_dist[i], road_dist[i + 1], u), lerpf(road_dist[i + nx], road_dist[i + nx + 1], u), fz - int(fz))
+
+
 ## Drivable surface height plus what kind of surface it is. Fills `hit` and returns the height.
 func ground(x: float, z: float, hit: RoadHit) -> float:
 	net.near(x, z, hit)
@@ -93,12 +102,21 @@ func ground(x: float, z: float, hit: RoadHit) -> float:
 	return hit.ground_y
 
 
+## 0 at the centre of the lake, 1 at its shore.
+static func lake_ratio(x: float, z: float) -> float:
+	var lake: Dictionary = RoadData.LAKE
+	return sqrt(pow((-x - lake.x) / lake.rx, 2.0) + pow((z - lake.z) / lake.rz, 2.0))
+
+
 static func river_x(z: float) -> float:
 	return -(170.0 + 45.0 * sin(z / 310.0) + 18.0 * sin(z / 120.0))
 
 
 ## Guard rails go on the side of the ravine, where the drop is bigger than 3 m.
 func place_rails(rng: RandomNumberGenerator) -> void:
+	for i in net.xs.size():
+		if net.on_bridge(i):
+			net.rails[i] = RoadNetwork.BOTH
 	for r in net.roads:
 		if r.rail_chance <= 0.0:
 			continue

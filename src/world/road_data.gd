@@ -14,12 +14,18 @@ const NODES := {
 	"T4": [330, 910, 1.5], "B": [700, 2000, 3], "B1": [450, 1890, 2], "B2": [960, 1950, 7],
 	"J1": [1150, 790, 14], "J2": [1180, 1250, 22], "J3": [1250, 1800, 27],
 	"S": [2060, 1400, 236], "S1": [1880, 1385, 233], "S2": [2070, 1170, 233], "S3": [2060, 1640, 239],
+	"R1": [20, 900, 3], "R2": [-170, 905, 4], "R3": [-60, 1080, 4],
+	"L1": [-750, 1130, 108], "L2": [-900, 1570, 108], "L3": [-915, 1725, 109],
+	"P1": [-1360, 1180, 2.4], "P2": [-1330, 1010, 2.4], "P3": [-1500, 1098, 2],
 }
 
-const TOWNS := {"Tuluá": "T0", "Bugalagrande": "B", "Sevilla": "S"}
+const TOWNS := {"Tuluá": "T0", "Bugalagrande": "B", "Sevilla": "S", "Riofrío": "R1", "Calima": "L2", "Buenaventura": "P1"}
+
+const LAKE := {"x": -640.0, "z": 1400.0, "rx": 185.0, "rz": 190.0, "y": 105.0}   ## Lago Calima.
+const COAST := -1555.0                    ## West of here everything is sea.
 
 ## a/b: end junctions · p: control points · g: grade profile · town: urban street · dirt: unpaved
-## w: half width · no_cars: traffic never uses it · rail: chance of having a guard rail
+## bridge: stretch without ground below, in metres · w: half width · no_cars: traffic never uses it · rail: chance of having a guard rail
 const EDGES: Array[Dictionary] = [
 	{"a": "T1", "b": "T0", "p": [[575, 760]], "town": true},
 	{"a": "T0", "b": "T3", "p": [[610, 1050]], "town": true},
@@ -61,6 +67,33 @@ const EDGES: Array[Dictionary] = [
 	{"a": "S", "b": "S3", "p": [[2085, 1520]], "town": true},
 	{"a": "S", "b": "S2", "p": [[2040, 1285]], "town": true},
 	{"a": "S1", "b": "S2", "p": [[1892, 1265], [1965, 1172]]},
+	# Across the Cauca river: Riofrío, lake Calima and the Pacific.
+	{"a": "T4", "b": "R1", "n": "Puente del Cauca", "bridge": [66, 210], "p": [[230, 905], [130, 900]]},
+	{"a": "R1", "b": "R2", "p": [[-75, 896]], "town": true},
+	{"a": "R1", "b": "R3", "p": [[8, 1000]]},
+	{"a": "R3", "b": "R2", "p": [[-150, 1040]]},
+	{
+		"a": "R2", "b": "L1", "n": "La Niebla", "rail": 0.7,
+		"g": [0.5, 0.95, 1.05, 1, 1.1, 1, 0.9, 1.1, 1.05, 1, 0.7],
+		"p": [[-250, 900], [-335, 850], [-400, 755], [-385, 640], [-445, 540], [-560, 545], [-610, 660],
+			[-545, 780], [-575, 895], [-675, 900], [-745, 830], [-820, 890], [-800, 1010]],
+	},
+	{"a": "L1", "b": "L2", "p": [[-800, 1210], [-862, 1300], [-874, 1430]]},
+	{"a": "L2", "b": "L3", "p": [[-915, 1650]], "town": true},
+	{
+		"a": "L3", "b": "P1", "n": "Vía al Mar", "rail": 0.7,
+		"g": [0.5, 1, 1.05, 1, 1.1, 0.95, 1, 1.1, 1, 0.9, 0.6],
+		"p": [[-960, 1830], [-1065, 1880], [-1185, 1850], [-1235, 1745], [-1165, 1650], [-1060, 1610], [-1015, 1525],
+			[-1080, 1440], [-1195, 1430], [-1295, 1475], [-1375, 1410], [-1380, 1290]],
+	},
+	{
+		"a": "L1", "b": "P2", "n": "La Vieja", "dirt": true, "w": 3.7, "no_cars": true,
+		"g": [0.4, 0.95, 1.1, 0.7, 1.15, 1.2, 0.8, 1.1, 0.5],
+		"p": [[-845, 1112], [-945, 1110], [-1035, 1060], [-1080, 965], [-1170, 915], [-1265, 945]],
+	},
+	{"a": "P1", "b": "P2", "p": [[-1352, 1095]], "town": true},
+	{"a": "P1", "b": "P3", "p": [[-1425, 1190], [-1482, 1160]]},
+	{"a": "P3", "b": "P2", "p": [[-1484, 1034], [-1420, 998]]},
 ]
 
 ## kind: depot, fuel or shop · e: road index · f: position along the road (0..1) · s: side of the road
@@ -75,4 +108,10 @@ const SITES: Array[Dictionary] = [
 	{"id": "b3", "kind": "fuel", "n": "Bomba El Balcón", "e": 22, "f": 0.5, "s": 1, "col": 0xD8341A},
 	{"id": "t1", "kind": "shop", "n": "Taller Don Evelio", "e": 6, "f": 0.5, "s": 1, "col": 0xE09F1E},
 	{"id": "t2", "kind": "shop", "n": "Taller La Cima", "e": 20, "f": 0.5, "s": 1, "col": 0xE09F1E},
+	{"id": "parral", "kind": "depot", "n": "Viñedos El Parral", "e": 26, "f": 0.5, "s": 1, "town": "rio", "col": 0x6E2A6B},
+	{"id": "pina", "kind": "depot", "n": "Piñera La Brisa", "e": 29, "f": 0.36, "s": -1, "town": "cal", "col": 0xB8860B},
+	{"id": "muelle", "kind": "depot", "n": "Muelle Cinco", "e": 34, "f": 0.5, "s": 1, "town": "bue", "col": 0x1B4F72},
+	{"id": "marea", "kind": "depot", "n": "Pescadería Marea Alta", "e": 35, "f": 0.5, "s": 1, "town": "bue", "col": 0x0F7C80},
+	{"id": "b4", "kind": "fuel", "n": "Bomba El Lago", "e": 29, "f": 0.78, "s": -1, "col": 0xD8341A},
+	{"id": "t3", "kind": "shop", "n": "Taller El Faro", "e": 33, "f": 0.5, "s": -1, "col": 0xE09F1E},
 ]

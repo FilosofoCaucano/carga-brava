@@ -4,11 +4,11 @@ extends Node3D
 
 const KEYS := {
 	"gas": [KEY_UP, KEY_W], "brake": [KEY_DOWN, KEY_S], "steer_left": [KEY_LEFT, KEY_A], "steer_right": [KEY_RIGHT, KEY_D],
-	"low_gear": [KEY_F, KEY_SHIFT], "camera": [KEY_C], "horn": [KEY_H], "map": [KEY_M], "pause": [KEY_ESCAPE],
+	"low_gear": [KEY_F, KEY_SHIFT], "camera": [KEY_C], "horn": [KEY_H], "map": [KEY_M], "radio": [KEY_R], "pause": [KEY_ESCAPE],
 	"confirm": [KEY_ENTER, KEY_E],
 }
 const PAD_BUTTONS := {
-	"low_gear": JOY_BUTTON_X, "camera": JOY_BUTTON_Y, "horn": JOY_BUTTON_LEFT_STICK, "map": JOY_BUTTON_BACK,
+	"low_gear": JOY_BUTTON_X, "camera": JOY_BUTTON_Y, "horn": JOY_BUTTON_LEFT_STICK, "map": JOY_BUTTON_BACK, "radio": JOY_BUTTON_DPAD_UP,
 	"pause": JOY_BUTTON_START, "confirm": JOY_BUTTON_A,
 }
 const PAD_AXES := {
@@ -22,6 +22,8 @@ var world := World.new()
 var sky := DaySky.new()
 var traffic := Traffic.new()
 var sounds := SoundBoard.new()
+var radio := Radio.new()
+var tilt := TiltSteering.new()
 var camera := CameraRig.new()
 var hud := Hud.new()
 var screens := Screens.new()
@@ -54,6 +56,7 @@ func _ready() -> void:
 	await get_tree().process_frame
 	add_child(sky)
 	add_child(sounds)
+	add_child(radio)
 	add_child(world)
 	world.progress.connect(func(ratio: float) -> void: bar.value = ratio)
 	await world.build()
@@ -80,11 +83,13 @@ func _start() -> void:
 	hud.map_requested.connect(open_map)
 	hud.pause_requested.connect(pause)
 	hud.camera_requested.connect(next_camera)
+	hud.radio_requested.connect(next_station)
 	hud.horn_requested.connect(func() -> void: sounds.play("horn_" + save.truck))
 	hud.low_gear_toggled.connect(toggle_low_gear)
 	screens.map.setup(world.net, false)
 	screens.map.site_tapped.connect(func(s: Site) -> void: screens.show_map(s))
 	sounds.enabled = save.sound
+	radio.tune(save.radio)
 	_put_truck(save.truck)
 	if save.pose:
 		truck.place(save.pose[0], save.pose[1], save.pose[2], save.pose[3])
@@ -160,6 +165,9 @@ func _read_controls() -> void:
 	hud.right.lit = keys > 0.1
 	if hud.steering.is_held():
 		truck.steer_input = hud.steering.value
+	elif save.steering == "tilt" and absf(keys) < 0.1:
+		truck.steer_input = tilt.read(get_process_delta_time())
+		hud.steering.show_value(truck.steer_input)
 	else:
 		truck.steer_input = clampf(keys + float(hud.right.held) - float(hud.left.held), -1.0, 1.0)
 		hud.steering.show_value(truck.steer_input)
@@ -181,6 +189,8 @@ func _unhandled_input(event: InputEvent) -> void:
 		toggle_low_gear()
 	elif event.is_action_pressed("camera"):
 		next_camera()
+	elif event.is_action_pressed("radio"):
+		next_station()
 	elif event.is_action_pressed("horn"):
 		sounds.play("horn_" + save.truck)
 	elif event.is_action_pressed("confirm") and _actions:
@@ -222,6 +232,7 @@ func _stop() -> void:
 	playing = false
 	hud.visible = false
 	sounds.silence()
+	radio.pause()
 
 
 func play() -> void:
@@ -231,6 +242,9 @@ func play() -> void:
 	camera.snap()
 	hud.visible = true
 	playing = true
+	tilt.start()
+	if save.sound:
+		radio.resume()
 	store()
 
 
@@ -309,6 +323,21 @@ func set_sound(on: bool) -> void:
 	save.sound = on
 	sounds.enabled = on
 	screens.show_pause()
+
+
+func set_radio(station: int) -> void:
+	save.radio = station
+	radio.tune(station)
+	screens.show_pause()
+
+
+func next_station() -> void:
+	save.radio = (save.radio + 1) % (Radio.STATIONS.size() + 1)
+	radio.tune(save.radio)
+	if save.sound:
+		radio.resume()
+	sounds.play("click", 0.6)
+	hud.say(radio.title() if save.radio else tr("radio_off"))
 
 
 func set_gps_mode(mode: String) -> void:

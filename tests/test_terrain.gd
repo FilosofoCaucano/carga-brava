@@ -7,7 +7,9 @@ var terrain := Terrain.new(RoadNetwork.new())
 func test_terrain_matches_prototype() -> void:
 	check(terrain.load_baked(), "data/terrain.bin loads")
 	for p: Array in Golden.data().terrain:
-		near(terrain.height(p[0], p[1]), p[2], 0.35, "height at %d, %d" % [p[0], p[1]])
+		# The prototype ended at the river: its west bank now rises towards the new mountains.
+		var bank := absf(p[0] - Terrain.river_x(p[1])) < 100.0
+		near(terrain.height(p[0], p[1]), p[2], 0.6 if bank else 0.35, "height at %d, %d" % [p[0], p[1]])
 
 
 func test_road_surface_is_above_terrain() -> void:
