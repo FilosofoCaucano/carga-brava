@@ -1,8 +1,8 @@
 Compile only the shader variants that are really drawn.
 
 Godot 4.7 links every variant of a new shader with all kinds of lights enabled, just in case. Through ANGLE and
-Direct3D (any browser on Windows) each of those takes about 2.5 s because of the area lights, and this game needs six
-of them before the first picture. It never uses one: the variant that is drawn is compiled on the spot anyway.
+Direct3D (any browser on Windows) each of those takes about 2.5 s because of the area lights, and this game needed six
+of them before the first picture. None was ever used: the variant that is drawn is compiled on the spot anyway.
 
 --- a/drivers/gles3/shader_gles3.cpp
 +++ b/drivers/gles3/shader_gles3.cpp
@@ -16,3 +16,13 @@ of them before the first picture. It never uses one: the variant that is drawn i
  	}
  	if (use_cache) {
  		_save_to_cache(p_version);
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -4615,7 +4615,6 @@
+ 		}
+ 		material_storage->shaders.scene_shader.initialize(global_defines);
+ 		scene_globals.shader_default_version = material_storage->shaders.scene_shader.version_create();
+-		material_storage->shaders.scene_shader.version_bind_shader(scene_globals.shader_default_version, SceneShaderGLES3::MODE_COLOR);
+ 	}
+ 
+ 	{

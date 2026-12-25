@@ -1,0 +1,141 @@
+Leave out two big tables that the game never reads: the legacy text encodings of iconv (Big5, Shift JIS, GB 18030...) and
+the look-up textures of the area lights. They are about 170 KB of the download, because they hardly compress.
+
+--- a/drivers/unix/os_unix.cpp
++++ b/drivers/unix/os_unix.cpp
+@@ -641,75 +641,11 @@
+ #endif
+ 
+ String OS_Unix::multibyte_to_string(const String &p_encoding, const PackedByteArray &p_array) const {
+-	ERR_FAIL_COND_V_MSG(!_iconv_ok, String(), "Conversion failed: Unable to load libiconv");
+-
+-	LocalVector<char> chars;
+-#if defined(__GLIBC__) || defined(WEB_ENABLED)
+-	gd_iconv_t ctx = gd_iconv_open("UTF-8", p_encoding.is_empty() ? nl_langinfo(CODESET) : p_encoding.utf8().get_data());
+-#else
+-	gd_iconv_t ctx = gd_iconv_open("UTF-8", p_encoding.is_empty() ? gd_locale_charset() : p_encoding.utf8().get_data());
+-#endif
+-	ERR_FAIL_COND_V_MSG(ctx == (gd_iconv_t)(-1), String(), "Conversion failed: Unknown encoding");
+-
+-	char *in_ptr = (char *)p_array.ptr();
+-	size_t in_size = p_array.size();
+-
+-	chars.resize(in_size);
+-	char *out_ptr = (char *)chars.ptr();
+-	size_t out_size = chars.size();
+-
+-	while (gd_iconv(ctx, &in_ptr, &in_size, &out_ptr, &out_size) == (size_t)-1) {
+-		if (errno != E2BIG) {
+-			gd_iconv_close(ctx);
+-			ERR_FAIL_V_MSG(String(), vformat("Conversion failed: %d - %s", errno, strerror(errno)));
+-		}
+-		int64_t rate = (chars.size()) / (p_array.size() - in_size);
+-		size_t oldpos = chars.size() - out_size;
+-		chars.resize(chars.size() + in_size * rate);
+-		out_ptr = (char *)chars.ptr() + oldpos;
+-		out_size = chars.size() - oldpos;
+-	}
+-	chars.resize(chars.size() - out_size);
+-	gd_iconv_close(ctx);
+-
+-	return String::utf8((const char *)chars.ptr(), chars.size());
++	return String::utf8((const char *)p_array.ptr(), p_array.size());
+ }
+ 
+ PackedByteArray OS_Unix::string_to_multibyte(const String &p_encoding, const String &p_string) const {
+-	ERR_FAIL_COND_V_MSG(!_iconv_ok, PackedByteArray(), "Conversion failed: Unable to load libiconv");
+-
+-	CharString charstr = p_string.utf8();
+-
+-	PackedByteArray ret;
+-#if defined(__GLIBC__) || defined(WEB_ENABLED)
+-	gd_iconv_t ctx = gd_iconv_open(p_encoding.is_empty() ? nl_langinfo(CODESET) : p_encoding.utf8().get_data(), "UTF-8");
+-#else
+-	gd_iconv_t ctx = gd_iconv_open(p_encoding.is_empty() ? gd_locale_charset() : p_encoding.utf8().get_data(), "UTF-8");
+-#endif
+-	ERR_FAIL_COND_V_MSG(ctx == (gd_iconv_t)(-1), PackedByteArray(), "Conversion failed: Unknown encoding");
+-
+-	char *in_ptr = (char *)charstr.ptr();
+-	size_t in_size = charstr.size();
+-
+-	ret.resize(in_size);
+-	char *out_ptr = (char *)ret.ptrw();
+-	size_t out_size = ret.size();
+-
+-	while (gd_iconv(ctx, &in_ptr, &in_size, &out_ptr, &out_size) == (size_t)-1) {
+-		if (errno != E2BIG) {
+-			gd_iconv_close(ctx);
+-			ERR_FAIL_V_MSG(PackedByteArray(), vformat("Conversion failed: %d - %s", errno, strerror(errno)));
+-		}
+-		int64_t rate = (ret.size()) / (charstr.size() - in_size);
+-		size_t oldpos = ret.size() - out_size;
+-		ret.resize(ret.size() + in_size * rate);
+-		out_ptr = (char *)ret.ptrw() + oldpos;
+-		out_size = ret.size() - oldpos;
+-	}
+-	ret.resize(ret.size() - out_size);
+-	gd_iconv_close(ctx);
+-
+-	return ret;
++	return p_string.to_utf8_buffer();
+ }
+ 
+ Dictionary OS_Unix::execute_with_pipe(const String &p_path, const List<String> &p_arguments, bool p_blocking) {
+--- a/drivers/gles3/rasterizer_scene_gles3.cpp
++++ b/drivers/gles3/rasterizer_scene_gles3.cpp
+@@ -50,7 +50,6 @@
+ #include "servers/rendering/rendering_server_default.h"
+ #include "servers/rendering/rendering_server_globals.h"
+ #include "servers/rendering/rendering_server_types.h"
+-#include "servers/rendering/storage/ltc_lut.gen.h"
+ 
+ RasterizerSceneGLES3 *RasterizerSceneGLES3::singleton = nullptr;
+ 
+@@ -3198,47 +3197,6 @@
+ 			}
+ 			glBindTexture(GL_TEXTURE_CUBE_MAP, texture_to_bind);
+ 		}
+-
+-		// Area Light Lookup Tables
+-		{ // Lookup-table for Area Lights - Linearly transformed cosines (LTC)
+-			if (ltc.lut1_texture.is_null() || ltc.lut2_texture.is_null()) {
+-				Ref<Image> lut1_image;
+-				int dimensions = LTC_LUT_DIMENSIONS;
+-				int lut1_bytes = 4 * dimensions * dimensions;
+-				size_t lut1_size = lut1_bytes * 4; // float
+-
+-				Vector<uint8_t> lut1_data;
+-				lut1_data.resize(lut1_size);
+-
+-				memcpy(lut1_data.ptrw(), LTC_LUT1, lut1_size);
+-				lut1_image = Image::create_from_data(dimensions, dimensions, false, Image::FORMAT_RGBAF, lut1_data);
+-
+-				ltc.lut1_texture = RS::get_singleton()->texture_2d_create(lut1_image);
+-
+-				int lut2_bytes = 4 * dimensions * dimensions;
+-				size_t lut2_size = lut2_bytes * 4;
+-
+-				Ref<Image> lut2_image;
+-				Vector<uint8_t> lut2_data;
+-				lut2_data.resize(lut2_size);
+-
+-				memcpy(lut2_data.ptrw(), LTC_LUT2, lut2_size);
+-				lut2_image = Image::create_from_data(dimensions, dimensions, false, Image::FORMAT_RGBAF, lut2_data);
+-
+-				ltc.lut2_texture = RS::get_singleton()->texture_2d_create(lut2_image);
+-			}
+-		}
+-
+-		glActiveTexture(GL_TEXTURE0 + config->max_texture_image_units - 10);
+-		GLuint ltc_lut1_texture = GLES3::TextureStorage::get_singleton()->texture_get_texid(ltc.lut1_texture);
+-		glBindTexture(GL_TEXTURE_2D, ltc_lut1_texture);
+-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+-		glActiveTexture(GL_TEXTURE0 + config->max_texture_image_units - 11);
+-		GLuint ltc_lut2_texture = GLES3::TextureStorage::get_singleton()->texture_get_texid(ltc.lut2_texture);
+-		glBindTexture(GL_TEXTURE_2D, ltc_lut2_texture);
+-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MAG_FILTER, GL_LINEAR);
+-		glTexParameteri(GL_TEXTURE_2D, GL_TEXTURE_MIN_FILTER, GL_LINEAR);
+ 	} else if constexpr (p_pass_mode == PASS_MODE_DEPTH || p_pass_mode == PASS_MODE_SHADOW) {
+ 		shader_variant = SceneShaderGLES3::MODE_DEPTH;
+ 	} else if constexpr (p_pass_mode == PASS_MODE_MOTION_VECTORS) {
