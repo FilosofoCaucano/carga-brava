@@ -5,6 +5,8 @@
 [![tests](https://github.com/FilosofoCaucano/carga-brava/actions/workflows/tests.yml/badge.svg)](https://github.com/FilosofoCaucano/carga-brava/actions/workflows/tests.yml)
 
 > **English:** A cargo-truck simulator that crosses Valle del Cauca, Colombia, from the coffee mountains to the Pacific coast. Built with Godot 4.7: open map with six colonial towns, custom truck physics, procedural 3D world, synthesised sound and a radio with original cumbia, bambuco and currulao. Playable in Spanish, English and Portuguese on Android, Windows and the web.
+>
+> **Português:** Um simulador de caminhões de carga que atravessa o Valle del Cauca, na Colômbia, das montanhas do café até o Pacífico. Feito com Godot 4.7: mapa aberto com seis povoados coloniais, física própria do caminhão, mundo 3D gerado por código, som sintetizado e uma rádio com cumbia, bambuco e currulao originais. Dá para jogar em português, espanhol e inglês, no Android, no Windows e no navegador.
 
 **[▶ Jugar en el navegador](https://filosofocaucano.github.io/carga-brava/)** · **[Descargar para Android](https://github.com/FilosofoCaucano/carga-brava/releases)** · **[La historia del proyecto, con imágenes](https://main.dvp96gnnlun1.amplifyapp.com/proyectos/carga-brava.html)**
 
