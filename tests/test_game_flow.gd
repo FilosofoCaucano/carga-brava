@@ -20,6 +20,12 @@ func run_async() -> void:
 		await _tree.process_frame
 	check(game.ready_to_play, "the world finishes loading")
 	check(game.screens.current() == "home", "starts at the home screen")
+	game.set_language("en")
+	check(not game.has_progress(), "choosing a language is not a trip to continue")
+	game.set_language("es")
+	game.play()
+	check(game.has_progress(), "the trip is saved as soon as it starts")
+	game.pause()
 	_trip(game)
 	_station(game)
 	_workshop(game)
