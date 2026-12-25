@@ -209,7 +209,9 @@ func store() -> void:
 	_save_timer = 0.0
 	if not ready_to_play:
 		return
-	if truck.state == TruckPhysics.State.GO and not truck.airborne:
+	# Changing the language on the first screen also saves: that is not a trip to continue yet.
+	var started := playing or has_progress()
+	if started and truck.state == TruckPhysics.State.GO and not truck.airborne:
 		save.pose = [truck.x, truck.z, truck.heading, truck.trailer_heading]
 	save.store()
 
@@ -229,6 +231,7 @@ func play() -> void:
 	camera.snap()
 	hud.visible = true
 	playing = true
+	store()
 
 
 func show_home() -> void:
