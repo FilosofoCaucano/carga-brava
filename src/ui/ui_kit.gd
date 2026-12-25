@@ -83,6 +83,19 @@ static func button(text: String, action: Callable, primary := false) -> Button:
 	return b
 
 
+static func bar(value: float, height := 10) -> ProgressBar:
+	var b := ProgressBar.new()
+	b.custom_minimum_size.y = height
+	b.show_percentage = false
+	b.max_value = 1.0
+	b.step = 0.0
+	b.value = value
+	b.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	b.add_theme_stylebox_override("background", box(CARD, height / 2, 0))
+	b.add_theme_stylebox_override("fill", box(YELLOW, height / 2, 0))
+	return b
+
+
 static func row(separation := 10) -> HBoxContainer:
 	var r := HBoxContainer.new()
 	r.add_theme_constant_override("separation", separation)

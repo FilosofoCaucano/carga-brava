@@ -165,6 +165,7 @@ func _process(delta: float) -> void:
 	camera.follow(dt, truck, model)
 	sky.paint(model.position, camera.global_position)
 	world.show_signals(traffic.axis, traffic.phase)
+	world.towns.show_night(sky.night)
 
 
 func _read_controls() -> void:
@@ -407,7 +408,31 @@ func _park_at(s: Site) -> void:
 	camera.snap()
 
 
+## The next truck to save for, or null when there are none left.
+func next_truck() -> TruckSpec:
+	for id: String in TruckSpec.IDS:
+		if id not in save.owned:
+			return TruckSpec.of(id)
+	return null
+
+
+func buy_truck(id: String) -> void:
+	var price := TruckSpec.of(id).price
+	if id in save.owned or save.money < price:
+		return
+	save.money -= price
+	save.owned.append(id)
+	sounds.play("cash")
+	if save.job:
+		store()
+		screens.show_shop()     # With a trip half done, changing trucks is for the player to decide.
+	else:
+		choose_truck(id)
+
+
 func choose_truck(id: String) -> void:
+	if id not in save.owned:
+		return
 	var here := truck.on.pad if truck.on.pad else world.net.site("t1")
 	if save.job:
 		save.job = {}
@@ -555,7 +580,17 @@ func deliver() -> void:
 	if receipt.on_time > 0:
 		rows.append([tr("time_bonus"), receipt.on_time])
 	rows.append([tr("earned"), receipt.total])
-	screens.show_dialog(tr("delivered"), "", rows, [[tr("another_trip"), open_map], [tr("back_to_game"), play]])
+	screens.show_dialog(tr("delivered"), "", rows, [[tr("another_trip"), open_map], [tr("back_to_game"), play]], _savings())
+
+
+## How far the next truck is, for the receipt.
+func _savings() -> String:
+	var next := next_truck()
+	if next == null:
+		return ""
+	if save.money >= next.price:
+		return tr("can_buy") % next.title
+	return tr("missing_for") % [SaveGame.pesos(next.price - save.money), next.title]
 
 
 func _lose_cargo() -> void:

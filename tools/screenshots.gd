@@ -5,6 +5,8 @@ extends SceneTree
 const SHOTS := {
 	"home": {"truck": "troque", "road": 17, "at": 0.35, "screen": "home", "clock": 16.6},
 	"town": {"truck": "turbo", "road": 3, "at": 0.45, "clock": 8.5},
+	"square": {"truck": "turbo", "road": 1, "at": 0.1, "clock": 9.0},
+	"evening": {"truck": "troque", "road": 9, "at": 0.5, "clock": 19.2},
 	"cane": {"truck": "mula", "road": 8, "at": 0.3, "clock": 10.0, "job": "aceros"},
 	"climb": {"truck": "troque", "road": 18, "at": 0.42, "clock": 15.5, "job": "cafe", "gas": 1.0},
 	"dirt": {"truck": "turbo", "road": 19, "at": 0.5, "clock": 17.6, "gas": 1.0},
@@ -34,6 +36,7 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path))
 	game = load("res://main.tscn").instantiate()
 	game.save.language = "es"
+	game.save.owned = TruckSpec.IDS.duplicate()
 	root.add_child(game)
 	_run()
 

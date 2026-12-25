@@ -79,6 +79,27 @@ func wheel(t: Transform3D, radius: float, width: float, tyre: Color, hub: Color)
 				t * Vector3(x, cos(b) * radius * 0.55, sin(b) * radius * 0.55), hub)
 
 
+## Copy of everything another builder has, moved by `t`. Much faster than building the shape again.
+func stamp(other: MeshBuilder, t: Transform3D) -> void:
+	_v.append_array(t * other._v)
+	_n.append_array(Transform3D(t.basis.orthonormalized(), Vector3.ZERO) * other._n)
+	_c.append_array(other._c)
+
+
+## Round patch of light on the ground: `color` in the middle, nothing at the edge.
+func pool(center: Vector3, radius: float, color: Color) -> void:
+	var edge := Color(color, 0.0)
+	for i in 14:
+		_v.append(center)
+		_c.append(color)
+		for k in 2:
+			var a := TAU * (i + k) / 14.0
+			_v.append(center + Vector3(cos(a), 0, sin(a)) * radius)
+			_c.append(edge)
+		for _k in 3:
+			_n.append(Vector3.UP)
+
+
 func mesh() -> ArrayMesh:
 	return ArrayMesh.new() if _v.is_empty() else from_arrays(_v, _n, _c)
 

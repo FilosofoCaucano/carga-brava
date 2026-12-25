@@ -65,7 +65,11 @@ trucks,Camión,Truck,Caminhão
 fix,Arreglar,Repair,Consertar
 like_new,Como nuevo,Like new,Como novo
 capacity,Lleva hasta,Carries up to,Leva até
-all_free,En esta versión los tres están libres.,All three are unlocked in this version.,Nesta versão os três estão liberados.
+buy,Comprar,Buy,Comprar
+missing,Te faltan %s,%s to go,Faltam %s
+missing_for,Te faltan %s para %s.,%s to go for %s.,Faltam %s para %s.
+can_buy,Ya te alcanza para %s. Pasa por un taller.,You can afford %s now. Stop by a workshop.,Já dá para comprar %s. Passe numa oficina.
+leaves_job,"Si cambias de camión, dejas el viaje que llevas.","If you change trucks, you drop your trip.","Se trocar de caminhão, você larga a viagem."
 family_turbo,Turbo,Light truck,Leve
 family_troque,Doble troque,Three-axle truck,Truck
 family_mula,Mula con tráiler,Tractor-trailer,Carreta

@@ -91,9 +91,37 @@ func _workshop(game: Game) -> void:
 	game.open_shop()
 	game.repair()
 	check(game.truck.condition == 100.0, "repairs the truck")
+	_dealer(game)
 	for id: String in TruckSpec.IDS:
 		game.choose_truck(id)
 		check(game.truck.spec.id == id, "switches to " + id)
+
+
+func _dealer(game: Game) -> void:
+	check(game.save.owned == ["turbo"], "starts with one truck")
+	game.choose_truck("mula")
+	check(game.truck.spec.id == "turbo", "nobody lends a truck")
+	var next := game.next_truck()
+	check(next.id == "troque" and next.price > 0, "the next one to save for")
+	game.save.money = next.price - 1
+	game.buy_truck("troque")
+	check(game.save.money == next.price - 1 and "troque" not in game.save.owned, "no credit for trucks")
+	check(SaveGame.pesos(1) in game._savings() and next.title in game._savings(), "says what is missing: " + game._savings())
+	game.save.money = next.price + 7
+	game.buy_truck("troque")
+	check(game.save.money == 7 and game.truck.spec.id == "troque", "pays and drives it away")
+	game.buy_truck("troque")
+	check(game.save.owned.count("troque") == 1 and game.save.money == 7, "the same truck is not sold twice")
+	var net := game.world.net
+	game.accept_job(JobBoard.make(net, "sugar", net.site("saman"), net.site("cafe"), 16.0))
+	game.open_shop()
+	game.save.money = TruckSpec.of("mula").price
+	game.buy_truck("mula")
+	check(game.truck.spec.id == "troque" and not game.save.job.is_empty(), "buying does not drop the trip")
+	check(game.next_truck() == null and game._savings() == "", "nothing left to buy")
+	game.drop_job()
+	game.open_shop()
+	game.save.money = 500
 
 
 func _cab(game: Game) -> void:
@@ -142,11 +170,24 @@ func _save(game: Game) -> void:
 	game.store()
 	var loaded := SaveGame.restore()
 	check(loaded.money == 4321 and loaded.pose.size() == 4, "progress survives a restart")
+	check(loaded.owned == TruckSpec.IDS, "and so do the trucks")
+	_save_from_0_2()
 	var f := FileAccess.open(SaveGame.path, FileAccess.WRITE)
 	f.store_string("{ broken")
 	f.close()
 	check(SaveGame.restore().money == 120, "a broken save starts a new game")
 	check(SaveGame.pesos(1234567) == "$1.234.567.000" and SaveGame.pesos(-20) == "-$20.000", "money format")
+
+
+## In version 0.2 the three trucks were free and nothing was written about them.
+func _save_from_0_2() -> void:
+	for case: Array in [["mula", 1.0, ["turbo", "mula"]], ["turbo", 1.0, ["turbo"]], ["turbo", 0.4, ["turbo", "troque"]]]:
+		var old := {"version": 1, "money": 900, "truck": case[0], "fuel": {"turbo": 0.5, "troque": case[1], "mula": 1.0}}
+		var f := FileAccess.open(SaveGame.path, FileAccess.WRITE)
+		f.store_string(JSON.stringify(old))
+		f.close()
+		var save := SaveGame.restore()
+		check(save.owned == case[2] and save.truck == case[0] and save.money == 900, "an old save keeps its trucks: %s" % [save.owned])
 
 
 func _every_text_is_translated() -> void:
