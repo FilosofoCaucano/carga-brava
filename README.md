@@ -1,10 +1,12 @@
+[![Portada: una maqueta facetada del proyecto](docs/cover.jpg)](https://main.dvp96gnnlun1.amplifyapp.com/proyectos/carga-brava.html)
+
 # Carga Brava
 
 [![tests](https://github.com/FilosofoCaucano/carga-brava/actions/workflows/tests.yml/badge.svg)](https://github.com/FilosofoCaucano/carga-brava/actions/workflows/tests.yml)
 
 > **English:** A cargo-truck simulator set between the valley and the mountains of Valle del Cauca, Colombia. Built with Godot 4.7: open map, custom truck physics, procedural 3D world and synthesised sound. Playable in Spanish, English and Portuguese on Android, Windows and the web.
 
-**[▶ Jugar en el navegador](https://filosofocaucano.github.io/carga-brava/)** · **[Descargar para Android](https://github.com/FilosofoCaucano/carga-brava/releases)**
+**[▶ Jugar en el navegador](https://filosofocaucano.github.io/carga-brava/)** · **[Descargar para Android](https://github.com/FilosofoCaucano/carga-brava/releases)** · **[La historia del proyecto, con imágenes](https://main.dvp96gnnlun1.amplifyapp.com/proyectos/carga-brava.html)**
 
 Simulador de camiones de carga entre el valle y la montaña del Valle del Cauca, hecho en **Godot 4.7** con GDScript. Se exporta a **Android**, Windows y navegador.
 
