@@ -65,21 +65,21 @@ static func _house(kind: House, palette: int) -> Piece:
 		House.SMALL:
 			_walls(p, w, 3.4, 0.0, wall, first)
 			_roof(p.base, w, 3.4, 0.8, 0.0, wall)
-			_window(p, -2.7, 0.95, 1.05, 1.6, first, second, rng.randf() < 0.6)
-			_window(p, -0.3, 0.95, 1.05, 1.6, first, second, rng.randf() < 0.6)
+			_window(p, -2.7, 0.95, 1.05, 1.6, first, second, palette % 2 == 0)     # Somebody is always at home.
+			_window(p, -0.3, 0.95, 1.05, 1.6, first, second, palette % 2 == 1)
 			_door(p, 2.5, 1.3, 2.4, first, second)
 		House.WIDE:
 			_walls(p, w, 3.5, 0.0, wall, first)
 			_roof(p.base, w, 3.5, 0.8, 0.0, wall)
 			for x: float in [-3.7, 3.7]:
-				_window(p, x, 1.0, 1.2, 1.6, first, second, rng.randf() < 0.7)
+				_window(p, x, 1.0, 1.2, 1.6, first, second, x > 0.0 or rng.randf() < 0.5)
 				_flowers(p.detail, x, 0.62, 0.1, 1.5, rng)
 			_door(p, 0.0, 1.5, 2.5, first, second)
 		House.PORCH:
 			_walls(p, w, 3.4, -1.7, wall, first)
 			_roof(p.base, w, 3.4, 0.35, 0.0, wall)
 			for x: float in [-3.4, 3.4]:
-				_window(p, x, 0.95, 1.2, 1.6, first, second, rng.randf() < 0.7, -1.7)
+				_window(p, x, 0.95, 1.2, 1.6, first, second, x < 0.0 or rng.randf() < 0.5, -1.7)
 			_door(p, 0.0, 1.4, 2.4, first, second, -1.7)
 			_slab(p.base, 0.0, -0.6, w, 0.68, -1.7, 0.1, MathX.rgb(STONE[1]))
 			for x: float in [-5.35, -1.75, 1.75, 5.35]:
@@ -95,7 +95,7 @@ static func _house(kind: House, palette: int) -> Piece:
 			_window(p, 0.0, 0.95, 1.1, 1.6, first, second, rng.randf() < 0.5)
 			_door(p, 3.1, 1.5, 2.5, first, second)
 			for x: float in [-3.1, 0.0, 3.1]:
-				_balcony_door(p, x, 3.4, first, second, rng.randf() < 0.6)
+				_balcony_door(p, x, 3.4, first, second, x == 0.0 or rng.randf() < 0.4)
 			_balcony(p, 0.0, w - 0.3, 3.3, 1.15, second, 6.1, rng)
 		House.SHOP:
 			_walls(p, w, 3.9, 0.0, wall, first)

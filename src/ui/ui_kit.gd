@@ -50,6 +50,7 @@ static func theme() -> Theme:
 	t.set_color("font_hover_color", "Button", WHITE)
 	t.set_color("font_pressed_color", "Button", WHITE)
 	t.set_color("font_focus_color", "Button", WHITE)
+	t.set_color("font_disabled_color", "Button", MUTED.darkened(0.25))
 	return t
 
 
@@ -74,6 +75,8 @@ static func button(text: String, action: Callable, primary := false) -> Button:
 	var b := Button.new()
 	b.text = text
 	b.custom_minimum_size = Vector2(0, 56)
+	# Lets a finger that lands on the button still scroll the list behind it.
+	b.mouse_filter = Control.MOUSE_FILTER_PASS
 	b.pressed.connect(action)
 	if primary:
 		for state: Array in [["normal", YELLOW], ["hover", YELLOW.lightened(0.15)], ["pressed", YELLOW.darkened(0.15)]]:

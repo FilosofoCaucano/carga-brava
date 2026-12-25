@@ -191,6 +191,7 @@ func _side_panel(width: float) -> VBoxContainer:
 	add_child(panel)
 	var scroll := ScrollContainer.new()
 	scroll.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
+	scroll.scroll_deadzone = 14
 	panel.add_child(scroll)
 	var col := UiKit.column(12)
 	col.size_flags_horizontal = Control.SIZE_EXPAND_FILL
@@ -249,6 +250,7 @@ func show_map(picked: Site = null) -> void:
 func _boxed(col: VBoxContainer) -> VBoxContainer:
 	var panel := PanelContainer.new()
 	panel.add_theme_stylebox_override("panel", UiKit.box(UiKit.PANEL, 14, 14))
+	panel.mouse_filter = Control.MOUSE_FILTER_PASS
 	col.add_child(panel)
 	var inner := UiKit.column(6)
 	panel.add_child(inner)
@@ -297,32 +299,52 @@ func show_shop() -> void:
 	_current = "shop"
 	var col := _side_panel(430)
 	_header(col, SaveGame.pesos(game.save.money))
-	var save: SaveGame = game.save
+	_my_truck(_boxed(col))
 	for id: String in TruckSpec.IDS:
+		if id == game.save.truck:
+			continue
 		var spec := TruckSpec.of(id)
 		var c := _boxed(col)
-		c.add_child(UiKit.label("%s  ·  %d t" % [spec.title, roundi(spec.capacity)], 23, 800, UiKit.YELLOW if id == save.truck else UiKit.WHITE))
+		c.add_child(UiKit.label("%s  ·  %d t" % [spec.title, roundi(spec.capacity)], 23, 800))
 		c.add_child(UiKit.paragraph("%s. %s" % [tr("family_" + id), tr("about_" + id)], 18))
-		if id not in save.owned:
+		if id not in game.save.owned:
 			_price(c, spec)
-		elif id != save.truck:
-			c.add_child(UiKit.button(tr("drive"), game.choose_truck.bind(id)))
-			if save.job:
-				c.add_child(UiKit.paragraph(tr("leaves_job"), 17))
+			continue
+		c.add_child(UiKit.button(tr("drive"), game.choose_truck.bind(id)))
+		if game.save.job:
+			c.add_child(UiKit.paragraph(tr("leaves_job"), 17))
+	_focus_first(col)
+
+
+## The truck in use: repair, colour and chiva drawings.
+func _my_truck(card: VBoxContainer) -> void:
+	var save: SaveGame = game.save
+	var spec := TruckSpec.of(save.truck)
+	var health: float = save.condition[save.truck]
+	card.add_theme_constant_override("separation", 12)
+	var top := UiKit.row()
+	var title := UiKit.label("%s  ·  %d t" % [spec.title, roundi(spec.capacity)], 23, 800, UiKit.YELLOW)
+	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	top.add_child(title)
+	card.add_child(top)
+	if health > 99.0:
+		top.add_child(UiKit.label(tr("like_new"), 18, 600, UiKit.GREEN))
+	else:
+		card.add_child(UiKit.button("%s (%d %%)  %s" % [tr("fix"), roundi(health), SaveGame.pesos(game.repair_cost())], game.repair, true))
 	var colors := UiKit.row(8)
 	for i in TruckSpec.PAINTS.size():
 		var b := UiKit.button("", game.choose_paint.bind(i))
-		b.custom_minimum_size = Vector2(54, 54)
+		b.custom_minimum_size = Vector2(52, 52)
 		for state: String in ["normal", "hover", "pressed"]:
-			var s := UiKit.box(MathX.rgb(TruckSpec.PAINTS[i]), 27, 0)
+			var s := UiKit.box(MathX.rgb(TruckSpec.PAINTS[i]), 26, 0)
 			s.border_color = UiKit.WHITE
 			s.set_border_width_all(4 if i == int(save.paint[save.truck]) else 0)
 			b.add_theme_stylebox_override(state, s)
 		colors.add_child(b)
-	col.add_child(colors)
-	var health: float = save.condition[save.truck]
-	if health > 99.0:
-		col.add_child(UiKit.label(tr("like_new"), 20, 600, UiKit.GREEN))
-	else:
-		col.add_child(UiKit.button("%s (%d %%)  %s" % [tr("fix"), roundi(health), SaveGame.pesos(game.repair_cost())], game.repair, true))
-	_focus_first(col)
+	card.add_child(colors)
+	var chiva := int(save.chiva[save.truck])
+	var art := UiKit.button(tr("chiva_off") if chiva == 1 else tr("chiva"), game.toggle_chiva)
+	if chiva == 0:
+		art.text += "  " + SaveGame.pesos(TruckSpec.CHIVA_PRICE)
+		art.disabled = save.money < TruckSpec.CHIVA_PRICE
+	card.add_child(art)

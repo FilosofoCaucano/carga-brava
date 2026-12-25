@@ -395,7 +395,7 @@ func _rebuild_model() -> void:
 	var carrying: bool = not save.job.is_empty() and save.job.loaded
 	var body: String = JobBoard.CARGO[save.job.cargo].body if carrying else "stakes"
 	var paint := MathX.rgb(TruckSpec.PAINTS[int(save.paint[save.truck]) % TruckSpec.PAINTS.size()])
-	model = TruckModel.create(TruckSpec.of(save.truck), paint, body)
+	model = TruckModel.create(TruckSpec.of(save.truck), paint, body, int(save.chiva[save.truck]) == 1)
 	model.show_cargo(carrying)
 	add_child(model)
 	truck.load_ratio = save.job.tons / truck.spec.capacity if carrying else 0.0
@@ -446,6 +446,20 @@ func choose_truck(id: String) -> void:
 
 func choose_paint(index: int) -> void:
 	save.paint[save.truck] = index
+	_rebuild_model()
+	store()
+	screens.show_shop()
+
+
+## Buys the drawings of a chiva for this truck; once bought, they go on and off for free.
+func toggle_chiva() -> void:
+	var now := int(save.chiva[save.truck])
+	if now == 0:
+		if save.money < TruckSpec.CHIVA_PRICE:
+			return
+		save.money -= TruckSpec.CHIVA_PRICE
+		sounds.play("cash")
+	save.chiva[save.truck] = 2 if now == 1 else 1
 	_rebuild_model()
 	store()
 	screens.show_shop()

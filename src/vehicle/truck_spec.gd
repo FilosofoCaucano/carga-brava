@@ -24,6 +24,7 @@ var engine_pitch := 1.0
 var horn := [392.0, 494.0]
 
 const IDS := ["turbo", "troque", "mula"]
+const CHIVA_PRICE := 350     ## The drawings of a chiva, for one truck.
 const PAINTS := [0xD9402B, 0x1F6FB5, 0xF2B233, 0x2E8B57, 0xEDEFF0, 0x6B3FA0]
 
 const _DATA := {

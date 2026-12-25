@@ -69,6 +69,8 @@ buy,Comprar,Buy,Comprar
 missing,Te faltan %s,%s to go,Faltam %s
 missing_for,Te faltan %s para %s.,%s to go for %s.,Faltam %s para %s.
 can_buy,Ya te alcanza para %s. Pasa por un taller.,You can afford %s now. Stop by a workshop.,Já dá para comprar %s. Passe numa oficina.
+chiva,Pintarlo de chiva,Paint it like a chiva bus,Pintar como chiva
+chiva_off,Quitar los dibujos,Remove the drawings,Tirar os desenhos
 leaves_job,"Si cambias de camión, dejas el viaje que llevas.","If you change trucks, you drop your trip.","Se trocar de caminhão, você larga a viagem."
 family_turbo,Turbo,Light truck,Leve
 family_troque,Doble troque,Three-axle truck,Truck

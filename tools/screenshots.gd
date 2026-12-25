@@ -5,8 +5,9 @@ extends SceneTree
 const SHOTS := {
 	"home": {"truck": "troque", "road": 17, "at": 0.35, "screen": "home", "clock": 16.6},
 	"town": {"truck": "turbo", "road": 3, "at": 0.45, "clock": 8.5},
-	"square": {"truck": "turbo", "road": 1, "at": 0.1, "clock": 9.0},
-	"evening": {"truck": "troque", "road": 9, "at": 0.5, "clock": 19.2},
+	"square": {"truck": "turbo", "road": 1, "at": 0.16, "clock": 9.0, "cam": [-9.0, 8.0, 0.0], "look": [14.0, 1.4, 0.0], "fov": 64.0},
+	"evening": {"truck": "troque", "road": 10, "at": 0.2, "clock": 19.1, "cam": [-9.0, 7.0, 6.0], "look": [9.0, 2.4, -7.0], "fov": 62.0},
+	"chiva": {"truck": "turbo", "road": 1, "at": 0.1, "clock": 8.4, "chiva": true, "cam": [-7.6, 2.7, 8.6]},
 	"cane": {"truck": "mula", "road": 8, "at": 0.3, "clock": 10.0, "job": "aceros"},
 	"climb": {"truck": "troque", "road": 18, "at": 0.42, "clock": 15.5, "job": "cafe", "gas": 1.0},
 	"dirt": {"truck": "turbo", "road": 19, "at": 0.5, "clock": 17.6, "gas": 1.0},
@@ -56,7 +57,9 @@ func _run() -> void:
 
 
 func _shoot(shot: String, d: Dictionary, folder: String) -> void:
+	game.save.chiva[d.truck] = 1 if d.get("chiva", false) else 0
 	game.choose_truck(d.truck)
+	game._rebuild_model()
 	var net := game.world.net
 	if d.has("yard"):
 		game._park_at(net.site(d.yard))
@@ -93,8 +96,26 @@ func _shoot(shot: String, d: Dictionary, folder: String) -> void:
 		"map": game.open_map()
 		"shop": game.open_shop()
 		"pause": game.pause()
+	var eye: Camera3D
+	if d.has("cam"):
+		# A free camera. "cam" and "look" are metres to the side, up and forward, seen from the truck.
+		eye = Camera3D.new()
+		eye.fov = d.get("fov", 48.0)
+		eye.far = 4200.0
+		root.add_child(eye)
+		var t := game.truck
+		var at := Vector3(t.x, t.y, t.z)
+		var turn := Basis(Vector3.UP, t.heading)
+		var look: Array = d.get("look", [0.0, 1.5, 0.0])
+		eye.look_at_from_position(at + turn * Vector3(-d.cam[0], d.cam[1], d.cam[2]), at + turn * Vector3(-look[0], look[1], look[2]))
+		game.hud.visible = false
 	for _i in 6:
 		await process_frame
+		if eye:
+			eye.current = true
 	await RenderingServer.frame_post_draw
 	root.get_texture().get_image().save_png(folder.path_join(shot + ".png"))
+	if eye:
+		eye.queue_free()
+		game.hud.visible = true
 	print("%-6s %3d fps  %4d draw calls  %6d triangles  %d km/h" % [shot, frames * 1000 / SETTLE_MS, calls, tris, game.truck.kmh()])

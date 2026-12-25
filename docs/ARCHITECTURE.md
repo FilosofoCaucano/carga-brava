@@ -35,6 +35,8 @@ godot --headless --path . --script tools/bake_terrain.gd
 
 **Mundo por código.** Casas, árboles, cultivos y vías salen de una semilla fija. El repositorio no lleva modelos 3D y el APK pesa unos 30 MB, casi todo del motor.
 
+**Pueblos por copia.** `TownKit` tiene las formas: seis tipos de casa con ocho combinaciones de color, la casa de palafito, las iglesias, el faro y lo que va en una plaza. Cada una se arma una sola vez y `MeshBuilder.stamp()` la copia, así que un pueblo entero toma centésimas de segundo. `Towns` decide dónde va cada cosa y las junta por cuadra en pocas mallas: lo que se ve de lejos, lo que solo se ve de cerca (barrotes, flores, gente) y lo que se enciende de noche. Las plazas están en `RoadData.SQUARES`.
+
 **El Pacífico se agregó al final de las listas.** Las 24 vías del prototipo conservan su número y su forma, así que las medidas grabadas siguen sirviendo. `World.region()` decide qué crece en cada lugar: caña, viñedo, niebla, piña o costa.
 
 **Puentes.** Una vía con `bridge` no aplana el terreno debajo y lleva baranda a los dos lados (`RoadNetwork.BOTH`).
@@ -63,7 +65,7 @@ Tiene que abrir rápido con internet lento, así que lo primero que se descarga 
 
 **La página.** `web/shell.html` muestra una foto del menú con el botón en el mismo sitio, baja el motor y el juego comprimidos con xz (un tercio menos que gzip) y guarda una copia en el navegador. El juego le habla con `WebPage`.
 
-**El mundo en dos partes.** `World.build()` arma lo que se ve desde el camión y `World.finish()` pone las vías y los cultivos lejanos con el menú ya en pantalla. Los sonidos también se sintetizan en ese momento, y las canciones suenan mientras se descargan.
+**El mundo en dos partes.** `World.build()` arma lo que se ve desde el camión y `World.finish()` pone las vías, los cultivos y los pueblos lejanos con el menú ya en pantalla. Lo que un camión puede chocar sí queda listo desde el principio. Los sonidos también se sintetizan en ese momento, y las canciones suenan mientras se descargan.
 
 ```bash
 python tools/web_build.py ruta/a/godot     # deja la página lista en build/web; necesita ffmpeg

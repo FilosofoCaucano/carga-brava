@@ -12,6 +12,7 @@ var owned := ["turbo"]
 var condition := {"turbo": 84.0, "troque": 100.0, "mula": 100.0}
 var fuel := {"turbo": 0.7, "troque": 1.0, "mula": 1.0}
 var paint := {"turbo": 0, "troque": 1, "mula": 2}
+var chiva := {"turbo": 0, "troque": 0, "mula": 0}     ## 0 not bought, 1 painted, 2 bought but plain.
 var clock := 8.0
 var language := ""
 var steering := "slide"
@@ -23,7 +24,7 @@ var job := {}
 var pose := []                    ## [x, z, heading, trailer_heading]
 var delivered := 0
 
-const _KEYS := ["money", "truck", "owned", "condition", "fuel", "paint", "clock", "language", "steering", "sound", "radio", "camera",
+const _KEYS := ["money", "truck", "owned", "condition", "fuel", "paint", "chiva", "clock", "language", "steering", "sound", "radio", "camera",
 	"gps", "job", "pose", "delivered"]
 
 

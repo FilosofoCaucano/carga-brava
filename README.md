@@ -4,7 +4,7 @@
 
 [![tests](https://github.com/FilosofoCaucano/carga-brava/actions/workflows/tests.yml/badge.svg)](https://github.com/FilosofoCaucano/carga-brava/actions/workflows/tests.yml)
 
-> **English:** A cargo-truck simulator that crosses Valle del Cauca, Colombia, from the coffee mountains to the Pacific coast. Built with Godot 4.7: open map, custom truck physics, procedural 3D world, synthesised sound and a radio with original cumbia, bambuco and currulao. Playable in Spanish, English and Portuguese on Android, Windows and the web.
+> **English:** A cargo-truck simulator that crosses Valle del Cauca, Colombia, from the coffee mountains to the Pacific coast. Built with Godot 4.7: open map with six colonial towns, custom truck physics, procedural 3D world, synthesised sound and a radio with original cumbia, bambuco and currulao. Playable in Spanish, English and Portuguese on Android, Windows and the web.
 
 **[▶ Jugar en el navegador](https://filosofocaucano.github.io/carga-brava/)** · **[Descargar para Android](https://github.com/FilosofoCaucano/carga-brava/releases)** · **[La historia del proyecto, con imágenes](https://main.dvp96gnnlun1.amplifyapp.com/proyectos/carga-brava.html)**
 
@@ -14,20 +14,23 @@ Simulador de camiones de carga por el Valle del Cauca, de la montaña cafetera a
 
 Recoges un viaje en Tuluá, Bugalagrande o Sevilla, escoges por dónde subir y tratas de llegar con la carga entera. La Suave es larga y tranquila. La Pared tiene 19 % de pendiente. Por Quiebrapatas, destapada y con 30 %, solo sube cargado el camión pequeño.
 
-Desde la versión 0.2 también puedes cruzar el río Cauca: viñedos en Riofrío, bosque de niebla, el lago Calima y la bajada al puerto de Buenaventura.
+También puedes cruzar el río Cauca: viñedos en Riofrío, bosque de niebla, el lago Calima y la bajada al puerto de Buenaventura.
 
-[![Ver el tráiler, 37 segundos](docs/img/trailer.jpg)](https://filosofocaucano.github.io/carga-brava/trailer.mp4)
+[![Ver el tráiler](docs/img/trailer.jpg)](https://filosofocaucano.github.io/carga-brava/trailer.mp4)
 
 | | |
 |---|---|
-| ![Calle de pueblo](docs/img/town.jpg) | ![Mapa con la ruta](docs/img/map.jpg) |
+| ![La plaza de Tuluá, con su iglesia](docs/img/square.jpg) | ![Una calle con balcones y tiendas](docs/img/town.jpg) |
+| ![Bugalagrande de noche, con las ventanas encendidas](docs/img/evening.jpg) | ![Camión pintado de chiva](docs/img/chiva.jpg) |
 | ![Quiebrapatas, vía destapada](docs/img/dirt.jpg) | ![Bosque de niebla](docs/img/mist.jpg) |
-| ![Puente sobre el río Cauca](docs/img/bridge.jpg) | ![Puerto de Buenaventura](docs/img/port.jpg) |
+| ![Puente sobre el río Cauca](docs/img/bridge.jpg) | ![Mapa con la ruta](docs/img/map.jpg) |
 
 ## Qué trae
 
 - **Mapa abierto** con 36 vías, 6 pueblos, 9 bodegas, 4 bombas y 3 talleres. Va de los cafetales de Sevilla al puerto de Buenaventura.
-- **Tres camiones** que se manejan distinto: turbo (4 t), doble troque (16 t) y mula con tráiler articulado (32 t).
+- **Pueblos coloniales:** cada uno con su plaza, su iglesia, casas de balcón con flores, tiendas y faroles que se encienden al anochecer.
+- **Tres camiones** que se manejan distinto: turbo (4 t), doble troque (16 t) y mula con tráiler articulado (32 t). Empiezas con la turbo y compras los otros con lo que ganas.
+- **Pintura:** seis colores y, si quieres, los dibujos de una chiva.
 - **Física propia:** cambios y Fuerza, agarre según el piso y la lluvia, frenos que se recalientan, motor que se recalienta, volcamientos, caídas a la cañada y tráiler que se traba en reversa.
 - **Nueve cargas**, del café a los contenedores. El pescado paga más, pero no espera.
 - **Economía:** el pago depende de la distancia, la subida, el peso y si la carga es frágil o urgente. Hay bono por llegar a tiempo y por parquear en reversa.
@@ -63,14 +66,13 @@ godot --headless --path . --import
 godot --headless --path . --script tests/run_tests.gd
 ```
 
-Son más de 5.800 comprobaciones. Las de física repiten ocho recorridos grabados en el prototipo original y exigen la misma velocidad y la misma posición. Otra prueba juega un viaje completo, de cargar a cobrar. Y un piloto automático lleva los tres camiones cargados hasta el puerto para demostrar que las vías se pueden manejar.
+Son más de 6.000 comprobaciones. Las de física repiten ocho recorridos grabados en el prototipo original y exigen la misma velocidad y la misma posición. Otra prueba juega un viaje completo, de cargar a cobrar, y otra revisa que ninguna casa estorbe en la vía. Y un piloto automático lleva los tres camiones cargados hasta el puerto para demostrar que las vías se pueden manejar.
 
 Cómo está armado por dentro: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Lo que falta
 
 - La primera prueba en un celular de verdad. Hasta ahora se probó en Windows, en un navegador con pantalla táctil simulada y en un emulador de Android 14.
-- Que los camiones se compren, en vez de estar todos libres.
 
 ## Créditos
 
