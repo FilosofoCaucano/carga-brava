@@ -59,7 +59,7 @@ Cómo está armado por dentro: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 ## Lo que falta
 
-- La primera prueba en un celular de verdad. Hasta ahora se probó en Windows y en un navegador con pantalla táctil simulada.
+- La primera prueba en un celular de verdad. Hasta ahora se probó en Windows, en un navegador con pantalla táctil simulada y en un emulador de Android 14.
 - Girar inclinando el celular.
 - Música o radio.
 - Que los camiones se compren, en vez de estar todos libres.
