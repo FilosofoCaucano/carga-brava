@@ -6,6 +6,7 @@ signal map_requested
 signal pause_requested
 signal camera_requested
 signal horn_requested
+signal radio_requested
 signal low_gear_toggled
 
 var steering := SteeringPad.new()
@@ -116,9 +117,9 @@ func setup(net: RoadNetwork) -> void:
 
 	var corner := UiKit.row(10)
 	corner.alignment = BoxContainer.ALIGNMENT_END
-	for item: Array in [["camera", camera_requested], ["horn", horn_requested], ["pause", pause_requested]]:
+	for item: Array in [["radio", radio_requested], ["camera", camera_requested], ["horn", horn_requested], ["pause", pause_requested]]:
 		corner.add_child(_icon_button(item[0], item[1]))
-	_place(corner, Control.PRESET_TOP_RIGHT, Vector2(-216, 16), Vector2(196, 58))
+	_place(corner, Control.PRESET_TOP_RIGHT, Vector2(-284, 16), Vector2(264, 58))
 
 	_place(steering, Control.PRESET_BOTTOM_LEFT, Vector2(0, -330), Vector2(470, 330))
 	_place(left, Control.PRESET_BOTTOM_LEFT, Vector2(28, -150), Vector2(120, 122))
@@ -174,6 +175,12 @@ func _draw_icon(b: Button, kind: String) -> void:
 			b.draw_rect(Rect2(c + Vector2(-13, -7), Vector2(26, 17)), UiKit.WHITE, false, 2.5)
 			b.draw_arc(c + Vector2(0, 1), 5.0, 0, TAU, 18, UiKit.WHITE, 2.5, true)
 			b.draw_line(c + Vector2(-5, -10), c + Vector2(5, -10), UiKit.WHITE, 3.0)
+		"radio":
+			b.draw_rect(Rect2(c + Vector2(-13, -5), Vector2(26, 16)), UiKit.WHITE, false, 2.5)
+			b.draw_line(c + Vector2(-9, -6), c + Vector2(9, -13), UiKit.WHITE, 2.5, true)
+			b.draw_circle(c + Vector2(-5, 3), 4.0, UiKit.WHITE, true, -1.0, true)
+			b.draw_line(c + Vector2(3, 0), c + Vector2(9, 0), UiKit.WHITE, 2.5)
+			b.draw_line(c + Vector2(3, 6), c + Vector2(9, 6), UiKit.WHITE, 2.5)
 		"horn":
 			b.draw_colored_polygon(PackedVector2Array([c + Vector2(-11, -4), c + Vector2(-5, -4), c + Vector2(2, -10),
 				c + Vector2(2, 10), c + Vector2(-5, 4), c + Vector2(-11, 4)]), UiKit.WHITE)
@@ -189,7 +196,9 @@ func retranslate() -> void:
 
 
 func use_steering(kind: String) -> void:
-	steering.visible = kind == "slide"
+	steering.visible = kind != "arrows"
+	steering.display_only = kind == "tilt"
+	steering.release()
 	left.visible = kind == "arrows"
 	right.visible = kind == "arrows"
 

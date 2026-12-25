@@ -5,7 +5,7 @@ extends RefCounted
 const SAMPLE_STEP := 2.5
 const CELL := 24.0
 const ORIGIN := Vector2(-2560, -110)
-const EXTENT := Vector2(2680, 2620)
+const EXTENT := Vector2(4200, 2620)
 const DOCK_SETBACK := {"depot": 10.0, "fuel": 7.0, "shop": 10.5}   ## Metres from the back of the yard.
 
 var roads: Array[RoadSegment] = []
@@ -20,7 +20,9 @@ var headings := PackedFloat32Array()
 var grades := PackedFloat32Array()
 var curvatures := PackedFloat32Array()
 var owners := PackedInt32Array()
-var rails := PackedInt32Array()   ## 0 none, 1 / -1 = side that has a guard rail.
+var rails := PackedInt32Array()   ## 0 none, 1 / -1 = side that has a guard rail, BOTH = bridge.
+
+const BOTH := 2
 
 var _cols := 0
 var _rows := 0
@@ -37,6 +39,16 @@ func _init() -> void:
 	_build_index()
 	for data in RoadData.SITES:
 		sites.append(_build_site(data))
+
+
+func on_bridge(i: int) -> bool:
+	var r := roads[owners[i]]
+	var s := (i - r.offset) * r.step
+	return r.bridge.x >= 0.0 and s >= r.bridge.x and s <= r.bridge.y
+
+
+func has_rail(i: int, side: int) -> bool:
+	return rails[i] == side or rails[i] == BOTH
 
 
 func site(id: String) -> Site:
@@ -56,6 +68,8 @@ func _build_road(i: int, data: Dictionary) -> void:
 	r.dirt = data.get("dirt", false)
 	r.no_cars = data.get("no_cars", false)
 	r.rail_chance = data.get("rail", 0.0)
+	if data.has("bridge"):
+		r.bridge = Vector2(data.bridge[0], data.bridge[1])
 	r.half_width = data.get("w", RoadData.LANE_HALF_WIDTH)
 	var from: Dictionary = junctions[r.a]
 	var to: Dictionary = junctions[r.b]

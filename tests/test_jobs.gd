@@ -12,7 +12,8 @@ func _offers(capacity: float) -> Array[Dictionary]:
 
 func test_offers_are_valid() -> void:
 	var offers := _offers(4.0)
-	check(offers.size() == 4, "four offers")
+	check(offers.size() == 5, "five offers")
+	check(offers.all(func(o: Dictionary) -> bool: return offers.count(o) == 1), "all different")
 	for o in offers:
 		check(net.site(o.from).town != net.site(o.to).town, "goes to another town")
 		check(o.tons <= 4.0, "fits in the truck")
@@ -25,6 +26,25 @@ func test_bigger_trucks_earn_more() -> void:
 	var small := JobBoard.make(net, "steel", a, b, 4.0)
 	var big := JobBoard.make(net, "steel", a, b, 32.0)
 	check(big.pay > small.pay * 2, "32 t pays more than twice 4 t")
+
+
+func test_every_cargo_can_be_picked_up() -> void:
+	var yards := {}
+	for cargo: String in JobBoard.CARGO:
+		var from := net.site(JobBoard.CARGO[cargo].from)
+		check(from != null and from.kind == "depot", "%s has a depot" % cargo)
+		yards[from.id] = true
+	for s in net.sites:
+		check(s.kind != "depot" or yards.has(s.id), "%s sends something" % s.title)
+
+
+func test_urgent_cargo_pays_more_for_less_time() -> void:
+	var a := net.site("marea")
+	var b := net.site("saman")
+	var fish := JobBoard.make(net, "fish", a, b, 8.0)
+	var sugar := JobBoard.make(net, "sugar", a, b, 8.0)
+	check(fish.pay > sugar.pay * 1.3, "fish pays more")
+	check(fish.target_time < sugar.target_time, "and cannot wait")
 
 
 func test_settlement() -> void:

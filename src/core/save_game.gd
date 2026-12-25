@@ -15,13 +15,14 @@ var clock := 8.0
 var language := ""
 var steering := "slide"
 var sound := true
+var radio := 1                    ## 0 off, then the stations of Radio.
 var camera := 0
 var gps := "gentle"
 var job := {}
 var pose := []                    ## [x, z, heading, trailer_heading]
 var delivered := 0
 
-const _KEYS := ["money", "truck", "condition", "fuel", "paint", "clock", "language", "steering", "sound", "camera",
+const _KEYS := ["money", "truck", "condition", "fuel", "paint", "clock", "language", "steering", "sound", "radio", "camera",
 	"gps", "job", "pose", "delivered"]
 
 

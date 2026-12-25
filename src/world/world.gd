@@ -10,6 +10,9 @@ const VIEW_LIMIT := 420.0          ## Terrain further than this from any road is
 
 const GRASS_VALLEY := [0x9AB652, 0x86A747, 0xB3BA58, 0x749942, 0xA7A24F]
 const GRASS_HILL := [0x5F9A3C, 0x4B8A3A, 0x6FA646, 0x3F7A3A, 0x86AD4C]
+const GRASS_MIST := [0x3E8A4C, 0x2F7A45, 0x4E9A50, 0x2B6B42, 0x5FA85A]
+const PORT_WALLS := [0x2FA4A8, 0xE8794A, 0xF2C14E, 0x5B8DD6, 0xE58FA6]
+const CONTAINERS := [0xB23A2A, 0x1F5FA8, 0xE09F1E, 0x2E8B57, 0x8A8F94]
 const HOUSE_WALLS := [0xF3EEDD, 0xF6E3B4, 0xDCE9E6, 0xF2D3C2, 0xE8E4F0]
 const HOUSE_TRIM := [0x1E7A46, 0xC97B12, 0x2A62A8, 0x7A3FA0, 0xB23A2A, 0x0F8A8A]
 
@@ -20,7 +23,7 @@ var lamps: Array[Node3D] = []
 
 var _rng := RandomNumberGenerator.new()
 var _solid := StandardMaterial3D.new()
-var _houses: Array[Vector3] = []   ## x, z, radius: keeps props from overlapping.
+var _built := {}                   ## 32 m cell -> Array[Vector3] of x, z, radius: keeps props from overlapping.
 var _signal_heads: Array[MeshInstance3D] = []
 var _hit := RoadHit.new()
 
@@ -38,9 +41,13 @@ func build() -> void:
 		for ix in range(0, terrain.nx - 1, TERRAIN_BLOCK):
 			steps.append(_terrain_block.bind(ix, iz))
 	steps.append(_river)
+	steps.append(_lake_and_sea)
 	for r in net.roads:
 		steps.append(_road.bind(r))
 	steps.append(_junctions)
+	steps.append(_bridges)
+	steps.append(_waterfall)
+	steps.append(_harbour)
 	for s in net.sites:
 		steps.append(_yard.bind(s))
 	for r in net.roads:
@@ -76,6 +83,17 @@ static func frame(x: float, y: float, z: float, heading: float) -> Transform3D:
 	return Transform3D(Basis(Vector3.UP, heading), Vector3(x, y, z))
 
 
+## Which countryside grows here: "valley", "vines", "mist", "pines" or "coast".
+static func region(x: float, y: float) -> String:
+	if x < -170.0:
+		return "valley"
+	if x < 210.0 and y < 14.0:
+		return "vines"
+	if x > 1180.0 and y < 26.0:
+		return "coast"
+	return "pines" if y > 98.0 and y < 118.0 and x < 990.0 else "mist"
+
+
 # --- Ground -----------------------------------------------------------------------------------------
 
 func _terrain_block(ix0: int, iz0: int) -> void:
@@ -85,6 +103,9 @@ func _terrain_block(ix0: int, iz0: int) -> void:
 	var rock := MathX.rgb(0x8A7A63)
 	var paramo := MathX.rgb(0x8B9A5C)
 	var sand := MathX.rgb(0xB9A678)
+	var to_colors := func(codes: Array) -> Array: return codes.map(func(c: int) -> Color: return MathX.rgb(c))
+	var valley: Array = to_colors.call(GRASS_VALLEY)
+	var hill: Array = to_colors.call(GRASS_MIST if t.origin.x + ix0 * Terrain.CELL > 210.0 else GRASS_HILL)
 	for iz in range(iz0, mini(iz0 + TERRAIN_BLOCK, t.nz - 1)):
 		for ix in range(ix0, mini(ix0 + TERRAIN_BLOCK, t.nx - 1)):
 			var i := iz * t.nx + ix
@@ -106,15 +127,15 @@ func _terrain_block(ix0: int, iz0: int) -> void:
 				var m := p01 if half == 0 else p10
 				var y := (a.y + m.y + c.y) / 3.0
 				var slope := (maxf(a.y, maxf(m.y, c.y)) - minf(a.y, minf(m.y, c.y))) / Terrain.CELL
-				var palette := GRASS_HILL if _rng.randf() < MathX.ease01((y - 9.0) / 30.0) else GRASS_VALLEY
-				var color := MathX.rgb(palette[(plot + (1 if _rng.randf() < 0.2 else 0)) % 5])
+				var palette := hill if _rng.randf() < MathX.ease01((y - 9.0) / 30.0) else valley
+				var color: Color = palette[(plot + (1 if _rng.randf() < 0.2 else 0)) % 5]
 				if y > 200.0:
 					color = color.lerp(paramo, MathX.ease01((y - 200.0) / 90.0) * 0.5)
 				if slope > 0.8 and d < 32.0:
 					color = color.lerp(soil, 0.72)
 				elif slope > 1.05:
 					color = color.lerp(rock, 0.55)
-				if y < -1.2:
+				if y < -1.2 or (Terrain.lake_ratio(x0, z0) < 1.08 and y < RoadData.LAKE.y + 1.2):
 					color = color.lerp(sand, 0.8)
 				color *= 0.8 + _rng.randf() * 0.12
 				b.floor_quad_half(a, m, c, color)
@@ -133,6 +154,40 @@ func _river() -> void:
 	_add(b, 0.0, false)
 
 
+func _lake_and_sea() -> void:
+	var b := MeshBuilder.new()
+	var lake: Dictionary = RoadData.LAKE
+	var center := Vector3(-lake.x, lake.y, lake.z)
+	for ring in 5:
+		for i in 28:
+			var corners: Array[Vector3] = []
+			for p: Vector2i in [Vector2i(ring, i), Vector2i(ring + 1, i), Vector2i(ring + 1, i + 1), Vector2i(ring, i + 1)]:
+				var a := TAU * p.y / 28.0
+				corners.append(center + Vector3(cos(a) * lake.rx, 0, sin(a) * lake.rz) * (p.x * 0.22))
+			var blue := MathX.rgb([0x2C7DA3, 0x3083A9, 0x2A789D][(ring * 2 + i) % 3])
+			b.floor_quad(corners[0], corners[1], corners[2], corners[3], blue)
+	# Little sails: this lake is famous for its wind.
+	for i in 7:
+		var a := TAU * i / 7.0 + 0.5
+		var t := frame(center.x + cos(a) * lake.rx * 0.5, center.y, center.z + sin(a) * lake.rz * 0.55, i * 1.3)
+		b.box(t, Vector3(0, 0.15, 0), Vector3(0.7, 0.3, 3.0), MathX.rgb(0xF5F1E4))
+		var sail := MathX.rgb([0xE5533D, 0xF2B632, 0xF5F1E4][i % 3])
+		b.tri(t * Vector3(0, 0.6, 1.1), t * Vector3(0, 5.2, -0.1), t * Vector3(0, 0.6, -1.4), sail)
+		b.tri(t * Vector3(0, 0.6, -1.4), t * Vector3(0, 5.2, -0.1), t * Vector3(0, 0.6, 1.1), sail)
+	_add(b, 900.0, false)
+	var sea := MeshBuilder.new()
+	var step := 150.0
+	for ix in 22:
+		for iz in 34:
+			var x0 := -RoadData.COAST - 40.0 + ix * step
+			var z0 := -1400.0 + iz * step
+			var near_coast := MathX.ease01(1.0 - ix / 5.0)
+			var color := MathX.rgb(0x1F5F8C).lerp(MathX.rgb(0x3F93A6), near_coast).lightened(0.03 * ((ix * 7 + iz * 3) % 3))
+			sea.floor_quad(Vector3(x0, -2.6, z0), Vector3(x0 + step, -2.6, z0), Vector3(x0 + step, -2.6, z0 + step),
+				Vector3(x0, -2.6, z0 + step), color)
+	_add(sea, 0.0, false)
+
+
 func _far_mountains() -> void:
 	for ring in 2:
 		var b := MeshBuilder.new()
@@ -142,8 +197,9 @@ func _far_mountains() -> void:
 		for k in 65:
 			var a := TAU * k / 64.0
 			var tall := 190.0 + ring * 170.0 + 95.0 * sin(k * 1.7 + ring) + 60.0 * sin(k * 3.1)
-			var p := Vector3(-1400.0 + cos(a) * radius, maxf(40.0, tall), 1150.0 + sin(a) * radius)
-			if k > 0:
+			var p := Vector3(-700.0 + cos(a) * (radius + 500.0), maxf(40.0, tall), 1150.0 + sin(a) * radius)
+			p.y = lerpf(-30.0, p.y, MathX.ease01((1250.0 - p.x) / 1100.0))
+			if k > 0 and maxf(p.x, last.x) < 1300.0:     # The west is open sea.
 				b.quad(Vector3(last.x, -40, last.z), Vector3(p.x, -40, p.z), p, last, color)
 				b.quad(last, p, Vector3(p.x, -40, p.z), Vector3(last.x, -40, last.z), color)
 			last = p
@@ -181,7 +237,9 @@ func _road(r: RoadSegment) -> void:
 			for side: int in [-1, 1]:
 				var mid := net.at(r.index, s, side * (w + 4.0))
 				var yard := net.pad_at(mid.x, mid.z)
-				if r.town and yard == null:
+				if net.on_bridge(r.offset + k):
+					_side(b, r, k, side, w, w + 1.5, 0.0, 0.0, pavement)
+				elif r.town and yard == null:
 					if inner > 11.0:
 						_side(b, r, k, side, w, w + 2.3, 0.13, 0.13, pavement)
 						_side(b, r, k, side, w - 0.02, w, 0.0, 0.13, white)
@@ -192,7 +250,7 @@ func _road(r: RoadSegment) -> void:
 						_side(b, r, k, side, w + 1.7, w + 7.0, -0.05, -0.75, verge)
 				if not r.dirt and inner > 13.0:
 					_side(b, r, k, side, w - 0.42, w - 0.27, 0.035, 0.035, white)
-				if net.rails[r.offset + k] == side and net.rails[r.offset + k + 1] == side:
+				if net.has_rail(r.offset + k, side) and net.has_rail(r.offset + k + 1, side) and not net.on_bridge(r.offset + k):
 					_rail(b, r, k, side, w + 1.75, steel)
 			if not r.dirt and inner > 13.0:
 				if absf(net.curvatures[r.offset + k]) > 0.012:
@@ -241,6 +299,139 @@ func _junctions() -> void:
 	_add(b, 900.0, false)
 
 
+## Iron pony truss: tall sides, open top, so the camera always sees the truck.
+func _bridges() -> void:
+	var iron := MathX.rgb(0xE2A72E)
+	var rust := MathX.rgb(0xB9802A)
+	var stone := MathX.rgb(0xA9A493)
+	for r in net.roads:
+		if r.bridge.x < 0.0:
+			continue
+		var b := MeshBuilder.new()
+		var bays := roundi((r.bridge.y - r.bridge.x) / 8.0)
+		var bay := (r.bridge.y - r.bridge.x) / bays
+		for i in bays:
+			var s := r.bridge.x + i * bay
+			var p := net.at(r.index, s)
+			var q := net.at(r.index, s + bay)
+			var t := frame(p.x, p.y, p.z, atan2(q.x - p.x, q.z - p.z))
+			var length := Vector2(q.x - p.x, q.z - p.z).length()
+			b.box(t, Vector3(0, -0.55, length / 2.0), Vector3(r.half_width * 2.0 + 3.6, 1.0, length), stone.darkened(0.25))
+			for side: float in [-1.0, 1.0]:
+				var x := side * (r.half_width + 1.95)
+				# The truss arches: it is taller in the middle of every span of six bays.
+				var h0 := 1.6 + 2.6 * sin(PI * (i % 6) / 6.0)
+				var h1 := 1.6 + 2.6 * sin(PI * (i % 6 + 1) / 6.0)
+				b.box(t, Vector3(x, h0 / 2.0, 0), Vector3(0.24, h0, 0.24), iron)
+				b.box(t, Vector3(x, 0.75, length / 2.0), Vector3(0.12, 0.16, length), rust)
+				_beam(b, t, Vector3(x, h0, 0), Vector3(x, h1, length), 0.28, iron)
+				if h0 < h1:
+					_beam(b, t, Vector3(x, 0.1, 0), Vector3(x, h1, length), 0.16, rust)
+				else:
+					_beam(b, t, Vector3(x, h0, 0), Vector3(x, 0.1, length), 0.16, rust)
+			if i % 6 == 0:
+				b.box(t, Vector3(0, -5.0, 0), Vector3(r.half_width * 2.0 + 1.6, 9.0, 1.8), stone, Vector2(1.0, 0.7))
+		_add(b, 900.0)
+
+
+func _beam(b: MeshBuilder, t: Transform3D, from: Vector3, to: Vector3, thick: float, color: Color) -> void:
+	var mid := (from + to) / 2.0
+	var tilt := Transform3D(Basis(Vector3.RIGHT, -atan2(to.y - from.y, to.z - from.z)), mid)
+	b.box(t * tilt, Vector3.ZERO, Vector3(thick, thick, from.distance_to(to)), color)
+
+
+## White water down the bank with the highest wall above the road to the lake.
+func _waterfall() -> void:
+	var best := 0.0
+	var at_i := -1
+	var at_side := 1
+	for r in net.roads:
+		if r.title != "La Niebla":
+			continue
+		for k in range(60, r.count - 60, 3):
+			for side: int in [-1, 1]:
+				var p := net.at(r.index, k * r.step, side * 44.0)
+				net.near(p.x, p.z, _hit)
+				var rise := terrain.height(p.x, p.z) - net.ys[r.offset + k]
+				if (_hit.edge < 0 or _hit.dist > 38.0) and rise > best:
+					best = rise
+					at_i = r.offset + k
+					at_side = side
+	if at_i < 0:
+		return
+	var b := MeshBuilder.new()
+	var foam := [MathX.rgb(0xF2F8F8), MathX.rgb(0xCFE6EC), MathX.rgb(0xDDF0F2)]
+	var h := net.headings[at_i]
+	var out := Vector2(-cos(h), sin(h)) * at_side
+	var along := Vector2(sin(h), cos(h))
+	var first := net.roads[net.owners[at_i]].half_width + 6.0
+	for step in 17:
+		for lane in 3:
+			var corners: Array[Vector3] = []
+			for c: Vector2 in [Vector2(step, lane), Vector2(step + 1, lane), Vector2(step + 1, lane + 1), Vector2(step, lane + 1)]:
+				var d := first + c.x * 2.4
+				var wide := (c.y - 1.5) * (2.1 - c.x * 0.05)
+				var g := Vector2(net.xs[at_i], net.zs[at_i]) + out * d + along * wide
+				corners.append(Vector3(g.x, terrain.ground(g.x, g.y, _hit) + 0.35, g.y))
+			b.floor_quad(corners[0], corners[1], corners[2], corners[3], foam[(step + lane) % 3])
+	_add(b, 500.0, false)
+
+
+## Container stacks, two cranes and a ship: what you see when you reach the coast.
+func _harbour() -> void:
+	var b := MeshBuilder.new()
+	var p3: Dictionary = net.junctions["P3"]
+	var quay_x := -RoadData.COAST - 12.0
+	var concrete := MathX.rgb(0xB5B1A4)
+	b.box(frame(quay_x + 6.0, 0, p3.z, 0), Vector3(0, -2.4, 0), Vector3(26, 7.0, 250), concrete)
+	for i in 26:
+		var row := i % 13
+		var col := i / 13
+		var z: float = p3.z - 108.0 + row * 17.0
+		if absf(z - p3.z) < 16.0:
+			continue
+		for level in 1 + _rng.randi() % 3:
+			var paint := MathX.rgb(CONTAINERS[_rng.randi() % CONTAINERS.size()])
+			_container(b, frame(quay_x - 1.0 + col * 5.5, 1.1 + level * 2.6, z, 0), 12.0, paint)
+	for z: float in [-52.0, 48.0]:
+		_crane(b, frame(quay_x + 13.0, 1.1, p3.z + z, PI / 2.0))
+	var ship := frame(quay_x + 46.0, -2.6, p3.z - 6.0, 0)
+	b.box(ship, Vector3(0, 3.0, 0), Vector3(19, 9.0, 128), MathX.rgb(0x7A2A20), Vector2(1.0, 1.04))
+	b.box(ship, Vector3(0, 7.8, 0), Vector3(19.4, 0.7, 133), MathX.rgb(0xE8E4D8))
+	b.box(ship, Vector3(0, 14.5, -52), Vector3(16, 13.0, 11), MathX.rgb(0xF5F1E4))
+	b.box(ship, Vector3(0, 19.4, -46.4), Vector3(14, 1.6, 0.4), MathX.rgb(0x16242C))
+	b.box(ship, Vector3(0, 23.5, -54), Vector3(4, 6.0, 4), MathX.rgb(0xE09F1E))
+	for i in 7:
+		for j in 3:
+			for level in 1 + (i * 5 + j * 3) % 3:
+				var paint := MathX.rgb(CONTAINERS[(i * 3 + j + level) % CONTAINERS.size()])
+				_container(b, ship * frame(-5.6 + j * 5.6, 8.2 + level * 2.6, -34.0 + i * 13.2, 0), 12.0, paint)
+	_add(b, 1300.0)
+	obstacles.add_box(quay_x + 5.0, p3.z - 66.0, 0, 9.0, 50.0)
+	obstacles.add_box(quay_x + 5.0, p3.z + 66.0, 0, 9.0, 50.0)
+
+
+static func _container(b: MeshBuilder, t: Transform3D, length: float, paint: Color) -> void:
+	b.box(t, Vector3(0, 1.28, 0), Vector3(2.44, 2.5, length), paint)
+	for i in int(length / 1.5):
+		for side: float in [-1.0, 1.0]:
+			b.box(t, Vector3(side * 1.23, 1.28, -length / 2.0 + 0.9 + i * 1.5), Vector3(0.06, 2.1, 0.5), paint.darkened(0.16))
+
+
+func _crane(b: MeshBuilder, t: Transform3D) -> void:
+	var blue := MathX.rgb(0x2A62A8)
+	var white := MathX.rgb(0xF5F1E4)
+	for x: float in [-7.0, 7.0]:
+		for z: float in [-7.0, 7.0]:
+			b.box(t, Vector3(x, 14.0, z), Vector3(1.1, 28.0, 1.1), blue)
+		b.box(t, Vector3(x, 12.0, 0), Vector3(0.8, 1.0, 14.0), blue)
+	b.box(t, Vector3(0, 28.0, 8.0), Vector3(3.0, 2.0, 62.0), white)
+	b.box(t, Vector3(0, 35.0, -2.0), Vector3(1.0, 13.0, 1.0), blue)
+	_beam(b, t, Vector3(0, 41.0, -2.0), Vector3(0, 29.0, 36.0), 0.4, blue)
+	_beam(b, t, Vector3(0, 41.0, -2.0), Vector3(0, 29.0, -21.0), 0.4, blue)
+	b.box(t, Vector3(0, 25.6, 20.0), Vector3(2.6, 2.4, 3.0), MathX.rgb(0xE09F1E))
+
+
 # --- Yards ------------------------------------------------------------------------------------------
 
 func _yard(s: Site) -> void:
@@ -275,7 +466,7 @@ func _wall_box(b: MeshBuilder, t: Transform3D, heading: float, center: Vector3, 
 	b.box(t, center, size, color)
 	var p := t * center
 	obstacles.add_box(p.x, p.z, heading, size.x / 2.0, size.z / 2.0)
-	_houses.append(Vector3(p.x, p.z, maxf(size.x, size.z) / 2.0))
+	_occupy(Vector3(p.x, p.z, maxf(size.x, size.z) / 2.0))
 
 
 func _depot(b: MeshBuilder, t: Transform3D, s: Site, paint: Color) -> void:
@@ -342,10 +533,18 @@ func _sign(text: String, at_point: Vector3, heading: float, color: Color, size :
 
 # --- Towns and countryside --------------------------------------------------------------------------
 
+func _occupy(spot: Vector3) -> void:
+	_built.get_or_add(Vector2i(floori(spot.x / 32.0), floori(spot.y / 32.0)), []).append(spot)
+
+
 func _free(x: float, z: float, radius: float) -> bool:
-	for h in _houses:
-		if absf(h.x - x) < h.z + radius and absf(h.y - z) < h.z + radius:
-			return false
+	var cx := floori(x / 32.0)
+	var cz := floori(z / 32.0)
+	for ix in range(cx - 1, cx + 2):
+		for iz in range(cz - 1, cz + 2):
+			for h: Vector3 in _built.get(Vector2i(ix, iz), []):
+				if absf(h.x - x) < h.z + radius and absf(h.y - z) < h.z + radius:
+					return false
 	return true
 
 
@@ -362,7 +561,10 @@ func _houses_along(r: RoadSegment) -> void:
 			net.near(p.x, p.z, _hit)
 			var clear := _hit.dist > r.half_width + depth / 2.0 + 1.5
 			if clear and net.pad_at(p.x, p.z, 9.0) == null and _free(p.x, p.z, width / 2.0 - 1.0):
-				_house(b, p.x, p.y, p.z, p.heading, side, depth, width, 2 if _rng.randf() < 0.35 else 1)
+				if r.a == "P1":
+					_stilt_house(b, p.x, p.y, p.z, p.heading, side, depth, width)
+				else:
+					_house(b, p.x, p.y, p.z, p.heading, side, depth, width, 2 if _rng.randf() < 0.35 else 1)
 			s += width + _rng.randf_range(0.3, 1.6)
 	_add(b, 520.0)
 
@@ -383,7 +585,29 @@ func _house(b: MeshBuilder, x: float, y: float, z: float, heading: float, side: 
 			b.box(t, Vector3(face * 1.004, 1.75 + level * 3.1, width * k), Vector3(0.12, 0.9, 0.8), MathX.rgb(0x3C5560))
 	b.box(t, Vector3(face, 1.15, 0), Vector3(0.12, 2.2, 1.1), trim.darkened(0.15))
 	obstacles.add_box(x, z, heading, depth / 2.0, width / 2.0)
-	_houses.append(Vector3(x, z, maxf(depth, width) / 2.0))
+	_occupy(Vector3(x, z, maxf(depth, width) / 2.0))
+
+
+## Painted plank house on stilts with a zinc roof, like the ones on the Pacific coast.
+func _stilt_house(b: MeshBuilder, x: float, y: float, z: float, heading: float, side: int, depth: float, width: float) -> void:
+	var wall := MathX.rgb(PORT_WALLS[_rng.randi() % PORT_WALLS.size()])
+	var trim := MathX.rgb(0xF5F1E4)
+	var t := frame(x, y, z, heading)
+	for px: float in [-0.42, 0.42]:
+		for pz: float in [-0.42, 0.0, 0.42]:
+			b.box(t, Vector3(depth * px, 0.2, width * pz), Vector3(0.28, 2.6, 0.28), MathX.rgb(0x6B4F37))
+	b.box(t, Vector3(0, 1.5, 0), Vector3(depth + 1.4, 0.2, width + 0.4), MathX.rgb(0x8A6540))
+	b.box(t, Vector3(0, 3.0, 0), Vector3(depth, 2.8, width), wall)
+	b.box(t, Vector3(0, 5.0, 0), Vector3(depth + 1.8, 1.2, width + 0.9), MathX.rgb([0x9AA5A8, 0xB06A4A][_rng.randi() % 2]), Vector2(0.06, 0.9))
+	var face := (depth / 2.0 + 0.04) * side
+	for k: float in [-0.3, 0.3]:
+		b.box(t, Vector3(face, 3.1, width * k), Vector3(0.12, 1.2, 1.2), trim)
+		b.box(t, Vector3(face * 1.004, 3.1, width * k), Vector3(0.14, 0.9, 0.9), MathX.rgb(0x2F4A55))
+	b.box(t, Vector3(face, 2.6, 0), Vector3(0.14, 2.0, 1.0), wall.darkened(0.35))
+	for step in 3:
+		b.box(t, Vector3(face + side * (0.9 + step * 0.4), 1.2 - step * 0.45, 0), Vector3(0.45, 0.14, 1.5), MathX.rgb(0x8A6540))
+	obstacles.add_box(x, z, heading, depth / 2.0, width / 2.0)
+	_occupy(Vector3(x, z, maxf(depth, width) / 2.0))
 
 
 func _farmhouses() -> void:
@@ -469,12 +693,13 @@ func show_signals(axis: int, phase: int) -> void:
 # --- Vegetation -------------------------------------------------------------------------------------
 
 func _trees() -> void:
-	var kinds: Array[ArrayMesh] = [_saman(), _bush_tree(), _palm()]
-	var spots: Array = [{}, {}, {}]
+	var kinds: Array[ArrayMesh] = [_saman(), _bush_tree(), _palm(), _yarumo(), _fern(), _mangrove()]
+	var spots: Array = [{}, {}, {}, {}, {}, {}]
 	for i in range(0, net.xs.size(), 3):
 		var r := net.roads[net.owners[i]]
 		for side: int in [-1, 1]:
-			if _rng.randf() > (0.16 if r.town else 0.42):
+			var place := region(net.xs[i], net.ys[i])
+			if net.on_bridge(i) or _rng.randf() > (0.16 if r.town else (0.95 if place == "mist" else 0.42)):
 				continue
 			var d := side * (r.half_width + (12.0 if r.town else 4.6) + pow(_rng.randf(), 1.6) * 70.0)
 			var x := net.xs[i] - cos(net.headings[i]) * d
@@ -487,7 +712,11 @@ func _trees() -> void:
 				continue
 			var pick := _rng.randf()
 			var kind := 1
-			if y < 25.0:
+			if place == "mist":
+				kind = 3 if pick < 0.3 else (4 if pick < 0.72 else 1)
+			elif place == "coast":
+				kind = 5 if pick < 0.35 and absf(d) > 16.0 else (2 if pick < 0.85 else 4)
+			elif y < 25.0:
 				kind = 0 if pick < 0.35 else (2 if pick > 0.86 else 1)
 			var size := _rng.randf_range(0.75, 1.35)
 			var t := frame(x, y - 0.2, z, _rng.randf() * TAU)
@@ -501,9 +730,15 @@ func _trees() -> void:
 func _crops() -> void:
 	var cane: Dictionary = {}
 	var coffee: Dictionary = {}
+	var vines: Dictionary = {}
+	var pines: Dictionary = {}
+	var bushes: Dictionary = {}
 	for i in range(0, net.xs.size(), 1):
 		var r := net.roads[net.owners[i]]
-		if r.town:
+		if r.town or net.on_bridge(i):
+			continue
+		var place := region(net.xs[i], net.ys[i])
+		if place == "coast":
 			continue
 		for side: int in [-1, 1]:
 			var plot := absi(floori(net.xs[i] / 130.0) * 5 + floori(net.zs[i] / 130.0) * 3 + side) % 4
@@ -514,20 +749,31 @@ func _crops() -> void:
 				var x := net.xs[i] - cos(net.headings[i]) * d
 				var z := net.zs[i] + sin(net.headings[i]) * d
 				var y := terrain.height(x, z)
-				if y < -0.5 or (y >= 30.0 and (i + row) % 2 == 0):
+				if y < -0.5 or ((y >= 30.0 or place != "valley") and (i + row) % 2 == 0):
 					continue
-				net.near(x, z, _hit)
-				if _hit.dist < _hit.half_width + 7.0 or net.pad_at(x, z, 3.0) or not _free(x, z, 2.0):
+				if terrain.clearance(x, z) < RoadData.LANE_HALF_WIDTH + 7.0 or net.pad_at(x, z, 3.0) or not _free(x, z, 2.0):
 					continue
 				var t := frame(x, y - 0.1, z, _rng.randf() * TAU)
 				var size := _rng.randf_range(0.8, 1.2)
 				var spot := Transform3D(t.basis.scaled(Vector3(1.0, size, 1.0)), t.origin)
-				if y < 30.0:
+				if place == "vines":
+					var tidy := frame(x, y, z, net.headings[i])
+					_bucket(vines, x, z).append(tidy)
+				elif place == "pines":
+					if Terrain.lake_ratio(x, z) > 1.1:
+						_bucket(pines, x, z).append(spot.scaled_local(Vector3.ONE * 0.7))
+				elif place == "mist":
+					if row < 3:
+						_bucket(bushes, x, z).append(spot)
+				elif y < 30.0:
 					_bucket(cane, x, z).append(spot)
 				else:
 					_bucket(coffee, x, z).append(spot)
 	_scatter(_cane(), cane, 260.0, false)
 	_scatter(_coffee(), coffee, 260.0, false)
+	_scatter(_vine(), vines, 260.0, false)
+	_scatter(_pineapple(), pines, 220.0, false)
+	_scatter(_heliconia(), bushes, 220.0, false)
 
 
 func _bucket(spots: Dictionary, x: float, z: float) -> Array:
@@ -587,6 +833,85 @@ func _palm() -> ArrayMesh:
 		var green := MathX.rgb(0x4C8F3F)
 		b.quad(root, mid_l, end, mid_r, green)
 		b.quad(mid_r, end, mid_l, root, green.darkened(0.2))
+	return b.mesh()
+
+
+## Yarumo: thin white trunk and silver leaves that shine in the mist.
+func _yarumo() -> ArrayMesh:
+	var b := MeshBuilder.new()
+	b.prism(Transform3D(), Vector3.ZERO, 7.4, 0.22, 0.14, 5, MathX.rgb(0xC9CBBE))
+	for i in 9:
+		var level := i / 3
+		var turn := Transform3D(Basis(Vector3.UP, TAU * i / 3.0 + level * 0.7), Vector3(0, 5.4 + level * 1.0, 0))
+		var silver := MathX.rgb([0xDCE6DA, 0xBFD2BE, 0xEDF2E8][i % 3])
+		var tip := turn * Vector3(0, 0.5, 2.7 - level * 0.4)
+		var left := turn * Vector3(-0.95, 0.75, 1.3)
+		var right := turn * Vector3(0.95, 0.75, 1.3)
+		var root := turn * Vector3.ZERO
+		b.quad(root, left, tip, right, silver)
+		b.quad(right, tip, left, root, MathX.rgb(0x5E9A5E))
+	return b.mesh()
+
+
+func _fern() -> ArrayMesh:
+	var b := MeshBuilder.new()
+	b.prism(Transform3D(), Vector3.ZERO, 3.0, 0.2, 0.16, 5, MathX.rgb(0x4B3A2A))
+	for i in 8:
+		var turn := Transform3D(Basis(Vector3.UP, TAU * i / 8.0), Vector3(0, 3.0, 0))
+		var green := MathX.rgb([0x2F8A4A, 0x46A058][i % 2])
+		var root := turn * Vector3.ZERO
+		var left := turn * Vector3(-0.42, 0.55, 1.1)
+		var right := turn * Vector3(0.42, 0.55, 1.1)
+		var end := turn * Vector3(0, -0.35, 2.4)
+		b.quad(root, left, end, right, green)
+		b.quad(right, end, left, root, green.darkened(0.2))
+	return b.mesh()
+
+
+func _mangrove() -> ArrayMesh:
+	var b := MeshBuilder.new()
+	for i in 5:
+		var a := TAU * i / 5.0
+		_beam(b, Transform3D(Basis(Vector3.UP, a), Vector3.ZERO), Vector3(0, 1.9, 0), Vector3(0, -0.4, 1.5), 0.16, MathX.rgb(0x6B4B38))
+	b.prism(Transform3D(), Vector3(0, 1.7, 0), 1.4, 0.24, 0.2, 5, MathX.rgb(0x6B4B38))
+	b.prism(Transform3D(), Vector3(0, 2.7, 0), 1.2, 1.3, 2.4, 7, MathX.rgb(0x2B6E45))
+	b.prism(Transform3D(), Vector3(0, 3.9, 0), 1.3, 2.4, 0.9, 7, MathX.rgb(0x3F8A50))
+	return b.mesh()
+
+
+## One post of a trellis with its bunches: rows of them make the vineyard.
+func _vine() -> ArrayMesh:
+	var b := MeshBuilder.new()
+	var t := Transform3D()
+	for z: float in [-1.2, 1.2]:
+		b.box(t, Vector3(0, 0.9, z), Vector3(0.1, 1.8, 0.1), MathX.rgb(0x7A5C3E))
+	b.box(t, Vector3(0, 1.75, 0), Vector3(1.5, 0.34, 3.4), MathX.rgb(0x5E9A3E), Vector2(0.8, 0.94))
+	for i in 4:
+		b.prism(t, Vector3(0.4 if i % 2 else -0.4, 1.12, -1.2 + i * 0.8), 0.46, 0.05, 0.2, 5, MathX.rgb(0x5B2A6E))
+	return b.mesh()
+
+
+func _pineapple() -> ArrayMesh:
+	var b := MeshBuilder.new()
+	for i in 6:
+		var turn := Transform3D(Basis(Vector3.UP, TAU * i / 6.0), Vector3.ZERO)
+		var green := MathX.rgb([0x6FA88A, 0x5B9678][i % 2])
+		b.tri(turn * Vector3(-0.13, 0, 0.1), turn * Vector3(0, 0.75, 0.85), turn * Vector3(0.13, 0, 0.1), green)
+		b.tri(turn * Vector3(0.13, 0, 0.1), turn * Vector3(0, 0.75, 0.85), turn * Vector3(-0.13, 0, 0.1), green.darkened(0.15))
+	b.prism(Transform3D(), Vector3(0, 0.35, 0), 0.5, 0.2, 0.17, 6, MathX.rgb(0xD9962E))
+	b.prism(Transform3D(), Vector3(0, 0.85, 0), 0.35, 0.12, 0.02, 5, MathX.rgb(0x4F8A5A))
+	return b.mesh()
+
+
+func _heliconia() -> ArrayMesh:
+	var b := MeshBuilder.new()
+	for i in 5:
+		var turn := Transform3D(Basis(Vector3.UP, TAU * i / 5.0 + 0.3), Vector3.ZERO)
+		var green := MathX.rgb([0x3E9A4C, 0x2F8245][i % 2])
+		b.quad(turn * Vector3(0, 0, 0.1), turn * Vector3(-0.32, 1.2, 0.5), turn * Vector3(0, 2.1, 1.0), turn * Vector3(0.32, 1.2, 0.5), green)
+		b.quad(turn * Vector3(0.32, 1.2, 0.5), turn * Vector3(0, 2.1, 1.0), turn * Vector3(-0.32, 1.2, 0.5), turn * Vector3(0, 0, 0.1), green.darkened(0.15))
+	for i in 3:
+		b.box(Transform3D(Basis(Vector3.UP, i * 2.1), Vector3.ZERO), Vector3(0.18, 1.15 + i * 0.22, 0), Vector3(0.42, 0.14, 0.12), MathX.rgb([0xE5392E, 0xF2B632, 0xE5533D][i]))
 	return b.mesh()
 
 

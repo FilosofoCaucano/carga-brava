@@ -76,7 +76,7 @@ func _build(body: String) -> void:
 	_headlight.rotation = Vector3(deg_to_rad(-6), PI, 0)
 	_headlight.spot_range = 80.0
 	_headlight.spot_angle = 38.0
-	_headlight.light_energy = 14.0
+	_headlight.light_energy = 24.0
 	_headlight.light_color = Color(1.0, 0.93, 0.78)
 	_headlight.visible = false
 	_tilt.add_child(_headlight)
@@ -166,7 +166,7 @@ func _axle(parent: Node3D, z: float, steering: bool) -> void:
 			_front_wheels.append(pivot)
 
 
-## Cargo bed between two z positions: "stakes" (estacas), "flatbed" (plancha) or "box" (furgón).
+## Cargo bed between two z positions: "stakes" (estacas), "flatbed" (plancha), "container" or "box" (furgón).
 func _build_bed(parent: Node3D, z0: float, z1: float, kind: String) -> void:
 	var b := MeshBuilder.new()
 	var t := Transform3D()
@@ -203,6 +203,14 @@ func _build_bed(parent: Node3D, z0: float, z1: float, kind: String) -> void:
 					var shade := MathX.rgb(0xD8C49A).darkened(0.05 * ((i + j + k) % 3))
 					load.box(t, Vector3(-0.74 + j * 0.74, FLOOR_Y + 0.33 + k * 0.62, z0 - 0.75 - i * 0.95),
 						Vector3(0.68, 0.56, 0.86), shade, Vector2(0.85, 0.88))
+	elif kind == "container":
+		var paint := MathX.rgb(0x1F5FA8)
+		load.box(t, Vector3(0, FLOOR_Y + 1.32, mid), Vector3(2.3, 2.6, length - 0.3), paint)
+		for i in int((length - 0.6) / 0.7):
+			for side: float in [-1.0, 1.0]:
+				load.box(t, Vector3(side * 1.16, FLOOR_Y + 1.32, z0 - 0.6 - i * 0.7), Vector3(0.06, 2.2, 0.3), paint.darkened(0.16))
+		for side: float in [-0.55, 0.55]:
+			load.box(t, Vector3(side, FLOOR_Y + 1.32, z1 + 0.13), Vector3(0.06, 2.3, 0.05), MathX.rgb(CHROME))
 	elif kind == "flatbed":
 		for j in 4:
 			for k in 3:

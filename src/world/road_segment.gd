@@ -9,6 +9,7 @@ var title := ""
 var town := false
 var dirt := false
 var no_cars := false
+var bridge := Vector2(-1, -1)   ## From and to, in metres; x < 0 when it has no bridge.
 var rail_chance := 0.0
 var half_width := RoadData.LANE_HALF_WIDTH
 var length := 0.0

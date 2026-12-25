@@ -432,7 +432,7 @@ func _collide() -> void:
 		var side := signf(h.d)
 		var rail := h.half_width + 1.75
 		var reach := absf(h.d) + 1.12
-		if _terrain.net.rails[h.index] == int(side) and reach > rail and absf(h.d) < rail + 1.6 and y > h.road_y - 1.0:
+		if _terrain.net.has_rail(h.index, int(side)) and reach > rail and absf(h.d) < rail + 1.6 and y > h.road_y - 1.0:
 			push_out(cos(h.heading) * side, -sin(h.heading) * side, reach - rail, axle[1] * 2.4, false, "guardrail", 1.6)
 
 
