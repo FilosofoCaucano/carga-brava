@@ -6,7 +6,8 @@ extends Node3D
 signal progress(ratio: float)
 
 const TERRAIN_BLOCK := 30          ## Cells per terrain chunk (240 m).
-const VIEW_LIMIT := 420.0          ## Terrain further than this from any road is not built.
+const VIEW_LIMIT := 420.0          ## Further than this from any road, the ground is drawn with large triangles.
+const FAR_CELLS := 5               ## Side of those large pieces, in cells.
 const ROAD_PIECE := 56             ## Samples in each piece of road, about 110 m.
 const ROAD_SIGHT := 900.0          ## Further than this they are not drawn.
 const CROP_SIGHT := 260.0
@@ -51,7 +52,7 @@ func build(eye: Vector2) -> void:
 	for iz in range(0, terrain.nz - 1, TERRAIN_BLOCK):
 		for ix in range(0, terrain.nx - 1, TERRAIN_BLOCK):
 			steps.append(_terrain_block.bind(ix, iz))
-	steps.append_array([_river, _lake_and_sea, _junctions, _bridges, _waterfall, _harbour])
+	steps.append_array([_far_ground, _river, _lake_and_sea, _junctions, _bridges, _waterfall, _harbour])
 	for s in net.sites:
 		steps.append(_yard.bind(s))
 	steps.append_array(towns.steps())
@@ -195,6 +196,65 @@ func _terrain_block(ix0: int, iz0: int) -> void:
 	normals.resize(n)
 	colors.resize(n)
 	_add_mesh(MeshBuilder.from_arrays(points, normals, colors), 0.0, false)
+
+
+## The land nobody can reach. Without it, the last hill in sight would float in the sky.
+func _far_ground() -> void:
+	var t := terrain
+	var wide := ceili((t.nx - 1) / float(FAR_CELLS))
+	var deep := ceili((t.nz - 1) / float(FAR_CELLS))
+	var missing := PackedByteArray()      # How many cells of each piece are beyond the limit.
+	missing.resize(wide * deep)
+	for iz in t.nz - 1:
+		for ix in t.nx - 1:
+			if t.road_dist[iz * t.nx + ix] > VIEW_LIMIT:
+				missing[iz / FAR_CELLS * wide + ix / FAR_CELLS] += 1
+	var whole := FAR_CELLS * FAR_CELLS
+	var b := MeshBuilder.new()
+	for gz in deep:
+		for gx in wide:
+			var g := gz * wide + gx
+			var ix := gx * FAR_CELLS
+			var iz := gz * FAR_CELLS
+			if missing[g] == 0:
+				continue
+			if missing[g] < whole:
+				for k in whole:
+					_far_cell(b, ix + k % FAR_CELLS, iz + k / FAR_CELLS)
+				continue
+			# A fan around the middle. Next to small cells its edge follows every one of them, to leave no cracks.
+			var edge: Array[Vector3] = []
+			for side: Array in [[ix, iz, 1, 0, gz > 0 and missing[g - wide] < whole],
+					[ix + FAR_CELLS, iz, 0, 1, gx < wide - 1 and missing[g + 1] < whole],
+					[ix + FAR_CELLS, iz + FAR_CELLS, -1, 0, gz < deep - 1 and missing[g + wide] < whole],
+					[ix, iz + FAR_CELLS, 0, -1, gx > 0 and missing[g - 1] < whole]]:
+				for k in (FAR_CELLS if side[4] else 1):
+					edge.append(_ground_point(side[0] + side[2] * k, side[1] + side[3] * k))
+			var middle := _ground_point(ix + FAR_CELLS / 2, iz + FAR_CELLS / 2)
+			var color := _far_color(middle)
+			for k in edge.size():
+				b.tri(middle, edge[k], edge[(k + 1) % edge.size()], color)
+	_add(b, 0.0, false)
+
+
+func _far_cell(b: MeshBuilder, ix: int, iz: int) -> void:
+	if ix >= terrain.nx - 1 or iz >= terrain.nz - 1 or terrain.road_dist[iz * terrain.nx + ix] <= VIEW_LIMIT:
+		return
+	var a := _ground_point(ix, iz)
+	var c := _ground_point(ix + 1, iz + 1)
+	var color := _far_color(a)
+	b.tri(a, c, _ground_point(ix, iz + 1), color)
+	b.tri(a, _ground_point(ix + 1, iz), c, color)
+
+
+func _ground_point(ix: int, iz: int) -> Vector3:
+	return Vector3(terrain.origin.x + ix * Terrain.CELL, terrain.heights[iz * terrain.nx + ix], terrain.origin.y + iz * Terrain.CELL)
+
+
+func _far_color(p: Vector3) -> Color:
+	var codes := GRASS_VALLEY if p.y < 24.0 else (GRASS_MIST if p.x > 210.0 else GRASS_HILL)
+	var color := MathX.rgb(codes[absi(floori(p.x / 74.0) * 7 + floori((p.z + p.x * 0.2) / 58.0) * 13) % 5])
+	return color.lerp(MathX.rgb(0x8B9A5C), MathX.ease01((p.y - 200.0) / 90.0) * 0.5) * 0.86
 
 
 static func _colors(codes: Array) -> PackedColorArray:

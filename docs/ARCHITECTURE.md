@@ -37,6 +37,8 @@ godot --headless --path . --script tools/bake_terrain.gd
 
 **Pueblos por copia.** `TownKit` tiene las formas: seis tipos de casa con ocho combinaciones de color, la casa de palafito, las iglesias, el faro y lo que va en una plaza. Cada una se arma una sola vez y `MeshBuilder.stamp()` la copia, así que un pueblo entero toma centésimas de segundo. `Towns` decide dónde va cada cosa y las junta por cuadra en pocas mallas: lo que se ve de lejos, lo que solo se ve de cerca (barrotes, flores, gente) y lo que se enciende de noche. Las plazas están en `RoadData.SQUARES`.
 
+**Lo que se ve lejos.** A más de 420 m de cualquier vía el terreno se dibuja con triángulos grandes, que siguen el borde del terreno fino para no dejar rendijas. En este renderizador la luz del sol se suma después de la niebla; por eso `DaySky` le quita un poco de color a la niebla, y así las montañas lejanas no quedan más claras que el cielo.
+
 **El Pacífico se agregó al final de las listas.** Las 24 vías del prototipo conservan su número y su forma, así que las medidas grabadas siguen sirviendo. `World.region()` decide qué crece en cada lugar: caña, viñedo, niebla, piña o costa.
 
 **Puentes.** Una vía con `bridge` no aplana el terreno debajo y lleva baranda a los dos lados (`RoadNetwork.BOTH`).
