@@ -58,10 +58,20 @@ func _ready() -> void:
 	add_child(sounds)
 	add_child(radio)
 	add_child(world)
-	world.progress.connect(func(ratio: float) -> void: bar.value = ratio)
-	await world.build()
+	world.progress.connect(func(ratio: float) -> void:
+		bar.value = ratio
+		WebPage.building(ratio))
+	await world.build(_eye())
 	get_viewport().disable_3d = false
 	_start()
+
+
+## Where the first picture is taken from: the truck of the saved trip or the starting yard.
+func _eye() -> Vector2:
+	if save.pose:
+		return Vector2(save.pose[0], save.pose[1])
+	var home := world.net.site("t1")
+	return Vector2(home.road_x, home.road_z)
 
 
 func _start() -> void:
@@ -100,6 +110,11 @@ func _start() -> void:
 	refresh_offers()
 	ready_to_play = true
 	show_home()
+	for _i in 2:
+		await get_tree().process_frame     # By then the first picture is drawn.
+	WebPage.ready()
+	await sounds.prepare()
+	await world.finish()
 
 
 func _bind_input() -> void:

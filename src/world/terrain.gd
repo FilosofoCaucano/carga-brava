@@ -27,28 +27,67 @@ func load_baked() -> bool:
 	if f == null or f.get_32() != nx or f.get_32() != nz:
 		return false
 	var n := nx * nz
-	heights.resize(n)
-	road_dist.resize(n)
 	var raw := f.get_buffer(f.get_length() - f.get_position()).decompress(n * 5, FileAccess.COMPRESSION_ZSTD)
+	heights = _unpack(raw, 0)
+	road_dist = _unpack(raw, n * 2)
 	fixed = raw.slice(n * 4)
-	for i in n:
-		heights[i] = raw.decode_s16(i * 2) / 64.0
-		road_dist[i] = raw.decode_u16(n * 2 + i * 2) / 64.0
 	return true
 
 
 func save_baked() -> void:
-	var n := nx * nz
-	var raw := PackedByteArray()
-	raw.resize(n * 4)
-	for i in n:
-		raw.encode_s16(i * 2, roundi(heights[i] * 64.0))
-		raw.encode_u16(n * 2 + i * 2, roundi(minf(road_dist[i], 1000.0) * 64.0))
+	var raw := _pack(heights)
+	raw.append_array(_pack(road_dist))
 	raw.append_array(fixed)
 	var f := FileAccess.open(PATH, FileAccess.WRITE)
 	f.store_32(nx)
 	f.store_32(nz)
 	f.store_buffer(raw.compress(FileAccess.COMPRESSION_ZSTD))
+
+
+## Values go in steps of 1/64 m, up to 500. Each one is stored as its difference with the slope its neighbours suggest,
+## which is nearly always tiny: the file ends up three times smaller. All the low bytes go first, then the high ones.
+func _pack(values: PackedFloat32Array) -> PackedByteArray:
+	var n := nx * nz
+	var raw := PackedByteArray()
+	raw.resize(n * 2)
+	var row := PackedInt32Array()
+	row.resize(nx)
+	var i := 0
+	for iz in nz:
+		var left := 0
+		var corner := 0
+		for ix in nx:
+			var here := roundi(minf(values[i], 500.0) * 64.0)
+			var rest := here - (left + row[ix] - corner)
+			var code := (rest << 1) ^ (rest >> 63)
+			raw[i] = code & 255
+			raw[n + i] = code >> 8
+			corner = row[ix]
+			row[ix] = here
+			left = here
+			i += 1
+	return raw
+
+
+func _unpack(raw: PackedByteArray, at: int) -> PackedFloat32Array:
+	var n := nx * nz
+	var values := PackedFloat32Array()
+	values.resize(n)
+	var row := PackedInt32Array()
+	row.resize(nx)
+	var i := 0
+	for iz in nz:
+		var left := 0
+		var corner := 0
+		for ix in nx:
+			var code := raw[at + i] | (raw[at + n + i] << 8)
+			var up := row[ix]
+			left += up - corner + ((code >> 1) ^ -(code & 1))
+			corner = up
+			row[ix] = left
+			values[i] = left / 64.0
+			i += 1
+	return values
 
 
 ## Terrain height, ignoring roads and yards. Matches the triangulation of the terrain mesh.

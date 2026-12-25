@@ -15,7 +15,7 @@ jobs:
     env:
       GODOT: 4.7.2-stable
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - name: Download Godot
         run: |
           base="https://github.com/godotengine/godot/releases/download/$GODOT"

@@ -2,3 +2,6 @@
 *.bin binary
 *.png binary
 *.ttf binary
+*.webp binary
+*.woff2 binary
+*.patch -text

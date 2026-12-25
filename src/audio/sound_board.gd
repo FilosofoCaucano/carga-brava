@@ -1,8 +1,9 @@
 class_name SoundBoard
 extends Node
-## Every sound is synthesised when the game starts, so the project ships without audio files.
+## Every sound is synthesised by the game, so the project ships without audio files.
 
 const RATE := 22050
+const SLICE := 4               ## Milliseconds of synthesis per frame: it happens with the menu on screen.
 
 var enabled := true
 
@@ -11,28 +12,33 @@ var _shots := {}
 var _players: Array[AudioStreamPlayer] = []
 var _next := 0
 var _rng := RandomNumberGenerator.new()
+var _slice_end := 0
 
 
 func _ready() -> void:
-	_rng.seed = 5
-	_loop("engine", _wave(1.0, _engine))
-	_loop("road", _noise(1.5, 0.06, 0.0))
-	_loop("skid", _noise(1.0, 0.55, 0.35))
-	_loop("rain", _noise(1.5, 0.8, 0.2))
-	_shots["crash"] = _burst(0.6, 0.35)
-	_shots["thud"] = _burst(0.35, 0.05)
-	_shots["steam"] = _burst(1.2, 0.95)
-	_shots["air"] = _burst(0.35, 0.95)
-	_shots["click"] = _tones([700.0], 0.06, 0.25)
-	_shots["cash"] = _tones([392.0, 523.0, 659.0, 784.0], 0.55, 0.3, 0.09)
-	_shots["fuel"] = _tones([330.0, 440.0], 0.4, 0.3, 0.12)
-	_shots["car_horn"] = _tones([392.0, 494.0], 0.35, 0.25)
-	for id: String in TruckSpec.IDS:
-		_shots["horn_" + id] = _tones(TruckSpec.of(id).horn, 0.75, 0.5)
 	for _i in 6:
 		var p := AudioStreamPlayer.new()
 		add_child(p)
 		_players.append(p)
+
+
+## Makes the sounds a bit in every frame, the ones of the truck first. Until its turn comes, a sound is just silent.
+func prepare() -> void:
+	_rng.seed = 5
+	_loop("engine", await _wave(1.0, _engine))
+	_loop("road", await _noise(1.5, 0.06, 0.0))
+	_loop("skid", await _noise(1.0, 0.55, 0.35))
+	_loop("rain", await _noise(1.5, 0.8, 0.2))
+	_shots["crash"] = await _burst(0.6, 0.35)
+	_shots["thud"] = await _burst(0.35, 0.05)
+	_shots["steam"] = await _burst(1.2, 0.95)
+	_shots["air"] = await _burst(0.35, 0.95)
+	_shots["click"] = await _tones([700.0], 0.06, 0.25)
+	_shots["cash"] = await _tones([392.0, 523.0, 659.0, 784.0], 0.55, 0.3, 0.09)
+	_shots["fuel"] = await _tones([330.0, 440.0], 0.4, 0.3, 0.12)
+	_shots["car_horn"] = await _tones([392.0, 494.0], 0.35, 0.25)
+	for id: String in TruckSpec.IDS:
+		_shots["horn_" + id] = await _tones(TruckSpec.of(id).horn, 0.75, 0.5)
 
 
 func play(id: String, volume := 1.0) -> void:
@@ -64,6 +70,8 @@ func drive(p: TruckPhysics, rain: float) -> void:
 
 
 func _set_loop(id: String, volume: float, pitch: float) -> void:
+	if not _loops.has(id):
+		return
 	var p: AudioStreamPlayer = _loops[id]
 	p.volume_db = linear_to_db(maxf(volume, 0.0001))
 	p.pitch_scale = clampf(pitch, 0.1, 4.0)
@@ -86,6 +94,9 @@ func _wave(seconds: float, f: Callable) -> AudioStreamWAV:
 	data.resize(n * 2)
 	for i in n:
 		data.encode_s16(i * 2, int(clampf(f.call(float(i) / RATE), -1.0, 1.0) * 32000.0))
+		if i % 256 == 0 and Time.get_ticks_msec() >= _slice_end:
+			await get_tree().process_frame
+			_slice_end = Time.get_ticks_msec() + SLICE
 	var out := AudioStreamWAV.new()
 	out.format = AudioStreamWAV.FORMAT_16_BITS
 	out.mix_rate = RATE
@@ -105,7 +116,7 @@ func _engine(t: float) -> float:
 ## Noise through a one-pole low-pass; `bright` 0..1 opens it. `thin` removes the lows.
 func _noise(seconds: float, bright: float, thin: float) -> AudioStreamWAV:
 	var low := [0.0, 0.0]
-	return _wave(seconds, func(_t: float) -> float:
+	return await _wave(seconds, func(_t: float) -> float:
 		var x := _rng.randf() * 2.0 - 1.0
 		low[0] += (x - low[0]) * bright
 		low[1] += (low[0] - low[1]) * thin * 0.3
@@ -114,13 +125,13 @@ func _noise(seconds: float, bright: float, thin: float) -> AudioStreamWAV:
 
 func _burst(seconds: float, bright: float) -> AudioStreamWAV:
 	var low := [0.0]
-	return _wave(seconds, func(t: float) -> float:
+	return await _wave(seconds, func(t: float) -> float:
 		low[0] += (_rng.randf() * 2.0 - 1.0 - low[0]) * bright
 		return low[0] * pow(1.0 - t / seconds, 2.5) * (0.8 + (1.0 - bright) * 2.4))
 
 
 func _tones(freqs: Array, seconds: float, volume: float, stagger := 0.0) -> AudioStreamWAV:
-	return _wave(seconds, func(t: float) -> float:
+	return await _wave(seconds, func(t: float) -> float:
 		var v := 0.0
 		for i in freqs.size():
 			var local := t - i * stagger

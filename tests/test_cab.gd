@@ -41,7 +41,7 @@ func test_radio_stations() -> void:
 	for i in Radio.STATIONS.size():
 		radio.tune(i + 1)
 		check(Radio.STATIONS[i].name in radio.title(), "shows the name of station %d" % i)
-		var song: AudioStream = load(Radio.STATIONS[i].file)
+		var song: AudioStream = load(Radio.FOLDER + Radio.STATIONS[i].song + ".ogg")
 		check(song != null and song.get_length() > 60.0, "station %d has a song of more than a minute" % i)
 	radio.tune(99)
 	check(radio.station == Radio.STATIONS.size(), "an old save cannot break it")

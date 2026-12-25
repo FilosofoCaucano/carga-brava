@@ -1,0 +1,184 @@
+<!DOCTYPE html>
+<!-- Loading page of the web version. It shows the first picture of the game at once, with the same title and the same
+     button in the same place, and fades into the real thing. tools/web_build.py fills in the FILES and the font. -->
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<title>Carga Brava</title>
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="theme-color" content="#1b2427">
+<meta name="description" content="Simulador de camiones de carga por el valle y la montaña del Valle del Cauca. Gratis, en el navegador.">
+<meta property="og:title" content="Carga Brava">
+<meta property="og:description" content="Simulador de camiones de carga por el valle y la montaña del Valle del Cauca. Gratis, en el navegador.">
+<meta property="og:type" content="website">
+<meta property="og:url" content="https://filosofocaucano.github.io/carga-brava/">
+<meta property="og:image" content="https://filosofocaucano.github.io/carga-brava/card.jpg">
+<meta name="twitter:card" content="summary_large_image">
+<script>
+// The downloads start here, before the browser has even read the rest of the page.
+const FILES = $FILES;
+const GODOT_CONFIG = $GODOT_CONFIG;
+const got = { bytes: 0, total: Object.values(FILES).reduce((sum, f) => sum + f.size, 0) };
+const shelf = 'caches' in window ? caches.open('carga-brava').catch(() => null) : Promise.resolve(null);
+
+/** The file from the browser's own copy or, the first time, from the network while a copy is kept. */
+async function download(name, tries = 4) {
+	const url = new URL(`${FILES[name].file}?v=${FILES[name].hash}`, document.baseURI).href;
+	const cache = await shelf;
+	const kept = cache && await cache.match(url).catch(() => null);
+	if (kept) {
+		got.bytes += FILES[name].size;
+		return kept.body;
+	}
+	try {
+		const answer = await fetch(url);
+		if (!answer.ok) throw new Error(`${answer.status} ${url}`);
+		if (cache) cache.put(url, answer.clone()).catch(() => {});
+		const count = new TransformStream({ transform(chunk, out) { got.bytes += chunk.length; out.enqueue(chunk); } });
+		return answer.body.pipeThrough(count);
+	} catch (error) {
+		if (tries <= 1) throw error;
+		await new Promise((next) => setTimeout(next, 1000));
+		return download(name, tries - 1);
+	}
+}
+const files = Object.fromEntries(Object.keys(FILES).map((name) => [name, download(name)]));
+for (const f of Object.values(files)) f.catch(() => {});
+</script>
+<link rel="preload" as="image" href="cover.webp" fetchpriority="high">
+<link rel="icon" href="icon.png">
+<style>
+@font-face { font-family: Overpass; font-weight: 100 900; src: url(data:font/woff2;base64,$FONT) format("woff2"); }
+:root { --u: min(100vw / 1280, 100vh / 720); }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #1b2427; touch-action: none; }
+canvas { display: block; outline: none; }
+#cover { position: fixed; inset: 0; background: linear-gradient(#8fb7d6, #dfe6dc 38%, #7f9a4e 46%, #75756b 56%); color: #f5f6f2;
+	font: 700 calc(23 * var(--u)) / 1.25 Overpass, "Trebuchet MS", sans-serif; transition: opacity .5s ease-out; user-select: none; }
+#cover img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+#cover.away { opacity: 0; pointer-events: none; }
+#menu { position: absolute; left: calc(70 * var(--u)); top: 0; bottom: 0; width: calc(430 * var(--u)); display: flex;
+	flex-direction: column; justify-content: center; align-items: flex-start; gap: calc(16 * var(--u)); }
+h1, #menu p { margin: 0; white-space: pre-line; paint-order: stroke fill; -webkit-text-stroke: calc(7 * var(--u)) #1b2427; stroke-linejoin: round; }
+h1 { font-size: calc(104 * var(--u)); font-weight: 900; line-height: .9375; padding: .163em 0 .192em; }
+#menu p { -webkit-text-stroke-width: calc(4 * var(--u)); white-space: nowrap; }
+#bar { position: relative; width: calc(300 * var(--u)); height: calc(76 * var(--u)); border-radius: calc(12 * var(--u)); overflow: hidden;
+	background: #1b2427e6; display: grid; place-items: center; }
+#fill { position: absolute; inset: 0; background: #f5b81c; transform: scaleX(0); transform-origin: left; transition: transform .35s ease-out; }
+#shine { position: absolute; inset: 0; background: linear-gradient(100deg, transparent 35%, #ffffff55 50%, transparent 65%);
+	animation: shine 1.7s linear infinite; }
+@keyframes shine { from { transform: translateX(-100%); } to { transform: translateX(100%); } }
+#word { position: relative; font-size: calc(23 * var(--u)); color: #f5f6f2; mix-blend-mode: normal; text-shadow: 0 0 calc(5 * var(--u)) #1b2427, 0 0 calc(5 * var(--u)) #1b2427; }
+#hint { min-height: calc(56 * var(--u)); font-size: calc(18 * var(--u)); font-weight: 600; text-shadow: 0 0 calc(6 * var(--u)) #1b2427, 0 0 calc(6 * var(--u)) #1b2427; }
+#hint a { color: #ffd75e; }
+@media (prefers-reduced-motion: reduce) { #shine { animation: none; } }
+</style>
+$GODOT_HEAD_INCLUDE
+</head>
+<body>
+<canvas id="canvas" tabindex="0"></canvas>
+<div id="cover">
+	<img src="cover.webp" alt="">
+	<div id="menu">
+		<h1>Carga
+Brava</h1>
+		<p id="about"></p>
+		<div id="bar" role="progressbar" aria-valuemin="0" aria-valuemax="100"><div id="fill"></div><div id="shine"></div><span id="word"></span></div>
+		<div id="hint" role="status"></div>
+	</div>
+</div>
+<script>
+const WORDS = {
+	es: { about: 'Un mapa libre, de los cafetales al Pacífico.', get: 'Cargando', build: 'Armando montañas',
+		fail: 'No se pudo cargar el juego.', again: 'Intentar otra vez', old: 'Este navegador no puede mostrar el juego.', apk: 'Bajarlo para Android o Windows' },
+	en: { about: 'An open map, from the coffee hills to the Pacific.', get: 'Loading', build: 'Raising mountains',
+		fail: 'The game could not be loaded.', again: 'Try again', old: 'This browser cannot show the game.', apk: 'Get it for Android or Windows' },
+	pt: { about: 'Um mapa livre, dos cafezais ao Pacífico.', get: 'Carregando', build: 'Fazendo montanhas',
+		fail: 'Não deu para carregar o jogo.', again: 'Tentar de novo', old: 'Este navegador não consegue mostrar o jogo.', apk: 'Baixar para Android ou Windows' },
+};
+const lang = navigator.language.slice(0, 2) in WORDS ? navigator.language.slice(0, 2) : 'es';
+const say = WORDS[lang];
+const $ = (id) => document.getElementById(id);
+document.documentElement.lang = lang;
+$('about').textContent = say.about;
+
+let done = 0;
+function progress(ratio, word) {
+	done = Math.max(done, Math.min(1, ratio));
+	$('fill').style.transform = `scaleX(${done})`;
+	$('word').textContent = `${word}  ${Math.floor(done * 100)} %`;
+	$('bar').setAttribute('aria-valuenow', Math.floor(done * 100));
+}
+
+function fail(text, link, href) {
+	clearInterval(watch);
+	$('bar').remove();
+	$('hint').textContent = `${text} `;
+	const a = Object.assign(document.createElement('a'), { textContent: link, href });
+	$('hint').append(a);
+}
+
+progress(0, say.get);
+const watch = setInterval(() => progress(0.85 * got.bytes / got.total, say.get), 100);
+
+// What the game calls: src/core/web_page.gd.
+const songs = {};
+let playing = null;
+const start = () => playing && playing.play().catch(() => addEventListener('pointerdown', start, { once: true }));
+window.gamePage = {
+	building(ratio) {
+		clearInterval(watch);
+		progress(0.88 + 0.12 * ratio, say.build);
+	},
+	ready() {
+		clearInterval(watch);
+		progress(1, say.build);
+		$('cover').classList.add('away');
+		setTimeout(() => $('cover').remove(), 700);
+		$('canvas').focus();
+		forget();
+	},
+	playSong(name, volume) {
+		playing = songs[name] ??= Object.assign(new Audio(`music/${name}.mp3`), { loop: true });
+		playing.volume = volume;
+		start();
+	},
+	pauseSong() {
+		if (playing) playing.pause();
+		playing = null;
+	},
+};
+document.addEventListener('visibilitychange', () => {
+	if (playing && document.hidden) playing.pause();
+	else start();
+});
+
+/** Throws away the files of older versions. */
+async function forget() {
+	const cache = await shelf;
+	if (!cache) return;
+	const hashes = Object.values(FILES).map((f) => f.hash);
+	for (const kept of await cache.keys()) if (!hashes.includes(new URL(kept.url).searchParams.get('v'))) cache.delete(kept);
+}
+</script>
+<script src="xz.js"></script>
+<script>
+// Godot asks for its two files with fetch(): it gets the ones that are already on their way.
+const network = window.fetch;
+window.fetch = (what, ...rest) => {
+	const name = Object.keys(FILES).find((n) => String(what) === n);
+	if (!name) return network(what, ...rest);
+	const type = name.endsWith('.wasm') ? 'application/wasm' : 'application/octet-stream';
+	return files[name].then((body) => new Response(FILES[name].file.endsWith('.xz') ? new XzReadableStream(body) : body, { headers: { 'Content-Type': type } }));
+};
+</script>
+<script src="$GODOT_URL"></script>
+<script>
+const missing = Engine.getMissingFeatures({ threads: $GODOT_THREADS_ENABLED });
+if (missing.length) fail(say.old, say.apk, 'https://github.com/FilosofoCaucano/carga-brava/releases/latest');
+else new Engine(GODOT_CONFIG).startGame().catch((error) => {
+	console.error(error);
+	fail(say.fail, say.again, location.href);
+});
+</script>
+</body>
+</html>

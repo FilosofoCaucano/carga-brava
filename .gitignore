@@ -4,6 +4,7 @@
 
 # Exports and signing keys never go to the repository
 /build/
+/web/engine/*.zip
 *.apk
 *.aab
 *.idsig

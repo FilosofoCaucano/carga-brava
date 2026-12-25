@@ -37,8 +37,9 @@ var _tilt_right := TiltWarning.new(1)
 class NavArrow extends Control:
 	var angle := 0.0:
 		set(value):
-			angle = value
-			queue_redraw()
+			if absf(angle - value) > 0.01:
+				angle = value
+				queue_redraw()
 
 	func _init() -> void:
 		custom_minimum_size = Vector2(44, 44)
@@ -220,10 +221,12 @@ func refresh(dt: float, clock: float, money: int, reversing: bool) -> void:
 		_message.visible = false
 	_clock.text = "%02d:%02d" % [int(clock), int(fmod(clock, 1.0) * 60.0)]
 	_money.text = SaveGame.pesos(money)
-	_money.add_theme_color_override("font_color", UiKit.RED if money < 0 else UiKit.YELLOW)
+	var ink := UiKit.RED if money < 0 else UiKit.YELLOW
+	if _money.get_theme_color("font_color") != ink:
+		_money.add_theme_color_override("font_color", ink)
 	brake.text = tr("reverse" if reversing else "brake")
-	dashboard.queue_redraw()
-	minimap.queue_redraw()
+	dashboard.refresh()
+	minimap.refresh()
 
 
 func show_tilt(risk: float, direction: float) -> void:

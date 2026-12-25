@@ -7,12 +7,18 @@ signal progress(ratio: float)
 
 const TERRAIN_BLOCK := 30          ## Cells per terrain chunk (240 m).
 const VIEW_LIMIT := 420.0          ## Terrain further than this from any road is not built.
+const ROAD_PIECE := 56             ## Samples in each piece of road, about 110 m.
+const ROAD_SIGHT := 900.0          ## Further than this they are not drawn.
+const CROP_SIGHT := 260.0
+const LOADING_SLICE := 100         ## Milliseconds of work between two moves of the loading bar.
+const PLAYING_SLICE := 4           ## The same once the game is on screen: it has to stay smooth.
 
 const GRASS_VALLEY := [0x9AB652, 0x86A747, 0xB3BA58, 0x749942, 0xA7A24F]
 const GRASS_HILL := [0x5F9A3C, 0x4B8A3A, 0x6FA646, 0x3F7A3A, 0x86AD4C]
 const GRASS_MIST := [0x3E8A4C, 0x2F7A45, 0x4E9A50, 0x2B6B42, 0x5FA85A]
 const PORT_WALLS := [0x2FA4A8, 0xE8794A, 0xF2C14E, 0x5B8DD6, 0xE58FA6]
 const CONTAINERS := [0xB23A2A, 0x1F5FA8, 0xE09F1E, 0x2E8B57, 0x8A8F94]
+const CROPS := {"vines": "vine", "pines": "pineapple", "mist": "heliconia"}   ## The valley has cane below and coffee above.
 const HOUSE_WALLS := [0xF3EEDD, 0xF6E3B4, 0xDCE9E6, 0xF2D3C2, 0xE8E4F0]
 const HOUSE_TRIM := [0x1E7A46, 0xC97B12, 0x2A62A8, 0x7A3FA0, 0xB23A2A, 0x0F8A8A]
 
@@ -20,15 +26,20 @@ var net := RoadNetwork.new()
 var terrain := Terrain.new(net)
 var obstacles := ObstacleGrid.new()
 var lamps: Array[Node3D] = []
+var complete := false              ## True when finish() has added the last piece.
 
 var _rng := RandomNumberGenerator.new()
 var _solid := StandardMaterial3D.new()
 var _built := {}                   ## 32 m cell -> Array[Vector3] of x, z, radius: keeps props from overlapping.
 var _signal_heads: Array[MeshInstance3D] = []
 var _hit := RoadHit.new()
+var _later: Array[Callable] = []
+var _plants := {}                  ## Meshes shared by all the pieces of crops.
 
 
-func build() -> void:
+## Builds everything that can be seen from `eye`. Roads and crops too far to be drawn wait for finish(), so the game
+## starts sooner.
+func build(eye: Vector2) -> void:
 	_rng.seed = 2026
 	_solid.vertex_color_use_as_albedo = true
 	_solid.vertex_color_is_srgb = true
@@ -40,37 +51,51 @@ func build() -> void:
 	for iz in range(0, terrain.nz - 1, TERRAIN_BLOCK):
 		for ix in range(0, terrain.nx - 1, TERRAIN_BLOCK):
 			steps.append(_terrain_block.bind(ix, iz))
-	steps.append(_river)
-	steps.append(_lake_and_sea)
-	for r in net.roads:
-		steps.append(_road.bind(r))
-	steps.append(_junctions)
-	steps.append(_bridges)
-	steps.append(_waterfall)
-	steps.append(_harbour)
+	steps.append_array([_river, _lake_and_sea, _junctions, _bridges, _waterfall, _harbour])
 	for s in net.sites:
 		steps.append(_yard.bind(s))
 	for r in net.roads:
 		steps.append(_houses_along.bind(r))
-	steps.append(_farmhouses)
-	steps.append(_road_signs)
-	steps.append(_traffic_lights)
-	steps.append(_trees)
-	steps.append(_crops)
-	steps.append(_far_mountains)
-	var last := Time.get_ticks_msec()
-	for i in steps.size():
-		steps[i].call()
-		if Time.get_ticks_msec() - last > 30:
-			progress.emit(float(i + 1) / steps.size())
-			await get_tree().process_frame
-			last = Time.get_ticks_msec()
+	steps.append_array([_farmhouses, _road_signs, _traffic_lights, _trees, _far_mountains])
+	var pieces: Array[Dictionary] = []
+	for r in net.roads:
+		for start in range(0, r.count, ROAD_PIECE):
+			var i := r.offset + mini(r.count, start + ROAD_PIECE / 2)
+			var away := eye.distance_to(Vector2(net.xs[i], net.zs[i])) - r.step * ROAD_PIECE
+			pieces.append({"away": away - ROAD_SIGHT, "build": _road_piece.bind(r, start)})
+			pieces.append({"away": away - CROP_SIGHT, "build": _crops_piece.bind(r, start)})
+	pieces.sort_custom(func(p: Dictionary, q: Dictionary) -> bool: return p.away < q.away)
+	for p in pieces:
+		(steps if p.away < 0.0 else _later).append(p.build)
+	await _work(steps, LOADING_SLICE, true)
 	progress.emit(1.0)
 
 
+## Adds the rest little by little, the closest first, while the game is already on screen.
+func finish() -> void:
+	await _work(_later, PLAYING_SLICE, false)
+	_later.clear()
+	complete = true
+
+
+func _work(steps: Array[Callable], slice: int, report: bool) -> void:
+	var last := Time.get_ticks_msec()
+	for i in steps.size():
+		steps[i].call()
+		if Time.get_ticks_msec() - last >= slice:
+			if report:
+				progress.emit(float(i + 1) / steps.size())
+			await get_tree().process_frame
+			last = Time.get_ticks_msec()
+
+
 func _add(builder: MeshBuilder, distance := 0.0, shadows := true) -> MeshInstance3D:
+	return _add_mesh(builder.mesh(), distance, shadows)
+
+
+func _add_mesh(mesh: ArrayMesh, distance: float, shadows: bool) -> MeshInstance3D:
 	var node := MeshInstance3D.new()
-	node.mesh = builder.mesh()
+	node.mesh = mesh
 	node.material_override = _solid
 	node.visibility_range_end = distance
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows \
@@ -96,51 +121,80 @@ static func region(x: float, y: float) -> String:
 
 # --- Ground -----------------------------------------------------------------------------------------
 
+## The heaviest step of all, 270,000 triangles in total, so it writes them straight into the arrays.
 func _terrain_block(ix0: int, iz0: int) -> void:
-	var b := MeshBuilder.new()
 	var t := terrain
 	var soil := MathX.rgb(0xA5714A)
 	var rock := MathX.rgb(0x8A7A63)
 	var paramo := MathX.rgb(0x8B9A5C)
 	var sand := MathX.rgb(0xB9A678)
-	var to_colors := func(codes: Array) -> Array: return codes.map(func(c: int) -> Color: return MathX.rgb(c))
-	var valley: Array = to_colors.call(GRASS_VALLEY)
-	var hill: Array = to_colors.call(GRASS_MIST if t.origin.x + ix0 * Terrain.CELL > 210.0 else GRASS_HILL)
+	var valley := _colors(GRASS_VALLEY)
+	var hill := _colors(GRASS_MIST if t.origin.x + ix0 * Terrain.CELL > 210.0 else GRASS_HILL)
+	var points := PackedVector3Array()
+	var normals := PackedVector3Array()
+	var colors := PackedColorArray()
+	var room := TERRAIN_BLOCK * TERRAIN_BLOCK * 6
+	points.resize(room)
+	normals.resize(room)
+	colors.resize(room)
+	var n := 0
+	var lake: Dictionary = RoadData.LAKE
+	var size := TERRAIN_BLOCK * Terrain.CELL
+	var lakeside: bool = absf(t.origin.x + ix0 * Terrain.CELL + size / 2.0 + lake.x) < lake.rx * 1.1 + size \
+		and absf(t.origin.y + iz0 * Terrain.CELL + size / 2.0 - lake.z) < lake.rz * 1.1 + size
 	for iz in range(iz0, mini(iz0 + TERRAIN_BLOCK, t.nz - 1)):
+		var z0 := t.origin.y + iz * Terrain.CELL
 		for ix in range(ix0, mini(ix0 + TERRAIN_BLOCK, t.nx - 1)):
 			var i := iz * t.nx + ix
 			var d := t.road_dist[i]
 			if d > VIEW_LIMIT:
 				continue
 			var x0 := t.origin.x + ix * Terrain.CELL
-			var z0 := t.origin.y + iz * Terrain.CELL
-			var x1 := x0 + Terrain.CELL
-			var z1 := z0 + Terrain.CELL
-			var p00 := Vector3(x0, t.heights[i], z0)
-			var p10 := Vector3(x1, t.heights[i + 1], z0)
-			var p01 := Vector3(x0, t.heights[i + t.nx], z1)
-			var p11 := Vector3(x1, t.heights[i + t.nx + 1], z1)
+			var a := Vector3(x0, t.heights[i], z0)
+			var far := Vector3(x0 + Terrain.CELL, t.heights[i + t.nx + 1], z0 + Terrain.CELL)
 			var plot := absi(floori(x0 / 74.0) * 7 + floori((z0 + x0 * 0.2) / 58.0) * 13)
+			var wet: bool = lakeside and Terrain.lake_ratio(x0, z0) < 1.08
 			for half in 2:
-				var a := p00
-				var c := p11
-				var m := p01 if half == 0 else p10
-				var y := (a.y + m.y + c.y) / 3.0
-				var slope := (maxf(a.y, maxf(m.y, c.y)) - minf(a.y, minf(m.y, c.y))) / Terrain.CELL
-				var palette := hill if _rng.randf() < MathX.ease01((y - 9.0) / 30.0) else valley
-				var color: Color = palette[(plot + (1 if _rng.randf() < 0.2 else 0)) % 5]
+				var side := Vector3(x0, t.heights[i + t.nx], z0 + Terrain.CELL) if half == 0 \
+					else Vector3(x0 + Terrain.CELL, t.heights[i + 1], z0)
+				var y := (a.y + side.y + far.y) / 3.0
+				var slope := (maxf(a.y, maxf(side.y, far.y)) - minf(a.y, minf(side.y, far.y))) / Terrain.CELL
+				var high := clampf((y - 9.0) / 30.0, 0.0, 1.0)
+				var on_hill := _rng.randf() < high * high * (3.0 - 2.0 * high)
+				var shade := (plot + (1 if _rng.randf() < 0.2 else 0)) % 5
+				var color := hill[shade] if on_hill else valley[shade]
 				if y > 200.0:
 					color = color.lerp(paramo, MathX.ease01((y - 200.0) / 90.0) * 0.5)
 				if slope > 0.8 and d < 32.0:
 					color = color.lerp(soil, 0.72)
 				elif slope > 1.05:
 					color = color.lerp(rock, 0.55)
-				if y < -1.2 or (Terrain.lake_ratio(x0, z0) < 1.08 and y < RoadData.LAKE.y + 1.2):
+				if y < -1.2 or (wet and y < RoadData.LAKE.y + 1.2):
 					color = color.lerp(sand, 0.8)
 				color *= 0.8 + _rng.randf() * 0.12
-				b.floor_quad_half(a, m, c, color)
-	if not b.is_empty():
-		_add(b, 0.0, false)
+				var b := far if half == 0 else side
+				var c := side if half == 0 else far
+				var normal := (c - a).cross(b - a).normalized()
+				points[n] = a
+				points[n + 1] = b
+				points[n + 2] = c
+				normals[n] = normal
+				normals[n + 1] = normal
+				normals[n + 2] = normal
+				colors[n] = color
+				colors[n + 1] = color
+				colors[n + 2] = color
+				n += 3
+	if n == 0:
+		return
+	points.resize(n)
+	normals.resize(n)
+	colors.resize(n)
+	_add_mesh(MeshBuilder.from_arrays(points, normals, colors), 0.0, false)
+
+
+static func _colors(codes: Array) -> PackedColorArray:
+	return PackedColorArray(codes.map(func(c: int) -> Color: return MathX.rgb(c)))
 
 
 func _river() -> void:
@@ -214,7 +268,7 @@ func _far_mountains() -> void:
 
 # --- Roads ------------------------------------------------------------------------------------------
 
-func _road(r: RoadSegment) -> void:
+func _road_piece(r: RoadSegment, start: int) -> void:
 	var asphalt := [MathX.rgb(0x4A4D50), MathX.rgb(0x505356)]
 	var earth := [MathX.rgb(0xA67C52), MathX.rgb(0x9B734A)]
 	var rut := MathX.rgb(0x8A6540)
@@ -224,50 +278,57 @@ func _road(r: RoadSegment) -> void:
 	var yellow := MathX.rgb(0xF2B60D)
 	var white := MathX.rgb(0xE9E6DA)
 	var steel := MathX.rgb(0xC9CDD0)
-	for start in range(0, r.count, 56):
-		var b := MeshBuilder.new()
-		for k in range(start, mini(r.count, start + 56)):
-			var s := k * r.step
-			var inner := minf(s, r.length - s - r.step)
-			var w := r.half_width
-			_strip(b, r, k, -w, w, 0.0, 0.0, (earth if r.dirt else asphalt)[(k >> 2) & 1])
-			if r.dirt:
-				for lane: float in [-1.35, 1.35]:
-					_strip(b, r, k, lane - 0.42, lane + 0.42, 0.02, 0.02, rut)
-			for side: int in [-1, 1]:
-				var mid := net.at(r.index, s, side * (w + 4.0))
-				var yard := net.pad_at(mid.x, mid.z)
-				if net.on_bridge(r.offset + k):
-					_side(b, r, k, side, w, w + 1.5, 0.0, 0.0, pavement)
-				elif r.town and yard == null:
-					if inner > 11.0:
-						_side(b, r, k, side, w, w + 2.3, 0.13, 0.13, pavement)
-						_side(b, r, k, side, w - 0.02, w, 0.0, 0.13, white)
-					_side(b, r, k, side, w + 2.3, w + 7.0, 0.1, -0.7, verge)
-				else:
-					_side(b, r, k, side, w, w + 1.7, -0.02, -0.05, asphalt[0] if yard else gravel)
-					if yard == null:
-						_side(b, r, k, side, w + 1.7, w + 7.0, -0.05, -0.75, verge)
-				if not r.dirt and inner > 13.0:
-					_side(b, r, k, side, w - 0.42, w - 0.27, 0.035, 0.035, white)
-				if net.has_rail(r.offset + k, side) and net.has_rail(r.offset + k + 1, side) and not net.on_bridge(r.offset + k):
-					_rail(b, r, k, side, w + 1.75, steel)
+	var b := MeshBuilder.new()
+	for k in range(start, mini(r.count, start + ROAD_PIECE)):
+		var s := k * r.step
+		var inner := minf(s, r.length - s - r.step)
+		var w := r.half_width
+		_strip(b, r, k, -w, w, 0.0, 0.0, (earth if r.dirt else asphalt)[(k >> 2) & 1])
+		if r.dirt:
+			for lane: float in [-1.35, 1.35]:
+				_strip(b, r, k, lane - 0.42, lane + 0.42, 0.02, 0.02, rut)
+		for side: int in [-1, 1]:
+			var mid := net.at(r.index, s, side * (w + 4.0))
+			var yard := net.pad_at(mid.x, mid.z)
+			if net.on_bridge(r.offset + k):
+				_side(b, r, k, side, w, w + 1.5, 0.0, 0.0, pavement)
+			elif r.town and yard == null:
+				if inner > 11.0:
+					_side(b, r, k, side, w, w + 2.3, 0.13, 0.13, pavement)
+					_side(b, r, k, side, w - 0.02, w, 0.0, 0.13, white)
+				_side(b, r, k, side, w + 2.3, w + 7.0, 0.1, -0.7, verge)
+			else:
+				_side(b, r, k, side, w, w + 1.7, -0.02, -0.05, asphalt[0] if yard else gravel)
+				if yard == null:
+					_side(b, r, k, side, w + 1.7, w + 7.0, -0.05, -0.75, verge)
 			if not r.dirt and inner > 13.0:
-				if absf(net.curvatures[r.offset + k]) > 0.012:
-					_strip(b, r, k, -0.22, -0.1, 0.035, 0.035, yellow)
-					_strip(b, r, k, 0.1, 0.22, 0.035, 0.035, yellow)
-				elif k % 5 < 2:
-					_strip(b, r, k, -0.08, 0.08, 0.035, 0.035, yellow)
-		_add(b, 900.0, false)
+				_side(b, r, k, side, w - 0.42, w - 0.27, 0.035, 0.035, white)
+			if net.has_rail(r.offset + k, side) and net.has_rail(r.offset + k + 1, side) and not net.on_bridge(r.offset + k):
+				_rail(b, r, k, side, w + 1.75, steel)
+		if not r.dirt and inner > 13.0:
+			if absf(net.curvatures[r.offset + k]) > 0.012:
+				_strip(b, r, k, -0.22, -0.1, 0.035, 0.035, yellow)
+				_strip(b, r, k, 0.1, 0.22, 0.035, 0.035, yellow)
+			elif k % 5 < 2:
+				_strip(b, r, k, -0.08, 0.08, 0.035, 0.035, yellow)
+	_add(b, ROAD_SIGHT, false)
 
 
+## Point `d` metres to the side of sample k and `up` metres above it.
 func _edge(r: RoadSegment, k: int, d: float, up: float) -> Vector3:
 	var i := r.offset + k
 	return Vector3(net.xs[i] - cos(net.headings[i]) * d, net.ys[i] + up, net.zs[i] + sin(net.headings[i]) * d)
 
 
 func _strip(b: MeshBuilder, r: RoadSegment, k: int, d0: float, d1: float, y0: float, y1: float, color: Color) -> void:
-	b.floor_quad(_edge(r, k, d0, y0), _edge(r, k, d1, y1), _edge(r, k + 1, d1, y1), _edge(r, k + 1, d0, y0), color)
+	var i := r.offset + k
+	var p := Vector3(net.xs[i], net.ys[i], net.zs[i])
+	var q := Vector3(net.xs[i + 1], net.ys[i + 1], net.zs[i + 1])
+	var p_out := Vector3(-cos(net.headings[i]), 0.0, sin(net.headings[i]))
+	var q_out := Vector3(-cos(net.headings[i + 1]), 0.0, sin(net.headings[i + 1]))
+	var up0 := Vector3(0.0, y0, 0.0)
+	var up1 := Vector3(0.0, y1, 0.0)
+	b.floor_quad(p + p_out * d0 + up0, p + p_out * d1 + up1, q + q_out * d1 + up1, q + q_out * d0 + up0, color)
 
 
 func _side(b: MeshBuilder, r: RoadSegment, k: int, side: int, d0: float, d1: float, y0: float, y1: float, color: Color) -> void:
@@ -521,6 +582,7 @@ func _sign(text: String, at_point: Vector3, heading: float, color: Color, size :
 	add_child(board)
 	var label := Label3D.new()
 	label.text = text
+	label.font = UiKit.font(700)
 	label.font_size = 96
 	label.pixel_size = 0.0105 * size
 	label.outline_size = 0
@@ -727,53 +789,44 @@ func _trees() -> void:
 		_scatter(kinds[k], spots[k], 620.0, true)
 
 
-func _crops() -> void:
-	var cane: Dictionary = {}
-	var coffee: Dictionary = {}
-	var vines: Dictionary = {}
-	var pines: Dictionary = {}
-	var bushes: Dictionary = {}
-	for i in range(0, net.xs.size(), 1):
-		var r := net.roads[net.owners[i]]
-		if r.town or net.on_bridge(i):
-			continue
+func _crops_piece(r: RoadSegment, start: int) -> void:
+	if r.town:
+		return
+	var rng := RandomNumberGenerator.new()
+	rng.seed = hash(Vector2i(r.index, start))     # Every piece grows the same whenever it is built.
+	var spots := {}
+	for i in range(r.offset + start, r.offset + mini(r.count + 1, start + ROAD_PIECE)):
 		var place := region(net.xs[i], net.ys[i])
-		if place == "coast":
+		if place == "coast" or net.on_bridge(i):
 			continue
+		var crop: String = CROPS.get(place, "")
+		var out := Vector2(-cos(net.headings[i]), sin(net.headings[i]))
 		for side: int in [-1, 1]:
 			var plot := absi(floori(net.xs[i] / 130.0) * 5 + floori(net.zs[i] / 130.0) * 3 + side) % 4
 			if plot == 0:
 				continue
 			for row in 5:
-				var d := side * (r.half_width + 9.0 + row * 2.7 + _rng.randf() * 0.8)
-				var x := net.xs[i] - cos(net.headings[i]) * d
-				var z := net.zs[i] + sin(net.headings[i]) * d
+				var d := side * (r.half_width + 9.0 + row * 2.7 + rng.randf() * 0.8)
+				var x := net.xs[i] + out.x * d
+				var z := net.zs[i] + out.y * d
 				var y := terrain.height(x, z)
 				if y < -0.5 or ((y >= 30.0 or place != "valley") and (i + row) % 2 == 0):
 					continue
 				if terrain.clearance(x, z) < RoadData.LANE_HALF_WIDTH + 7.0 or net.pad_at(x, z, 3.0) or not _free(x, z, 2.0):
 					continue
-				var t := frame(x, y - 0.1, z, _rng.randf() * TAU)
-				var size := _rng.randf_range(0.8, 1.2)
-				var spot := Transform3D(t.basis.scaled(Vector3(1.0, size, 1.0)), t.origin)
-				if place == "vines":
-					var tidy := frame(x, y, z, net.headings[i])
-					_bucket(vines, x, z).append(tidy)
-				elif place == "pines":
-					if Terrain.lake_ratio(x, z) > 1.1:
-						_bucket(pines, x, z).append(spot.scaled_local(Vector3.ONE * 0.7))
-				elif place == "mist":
-					if row < 3:
-						_bucket(bushes, x, z).append(spot)
-				elif y < 30.0:
-					_bucket(cane, x, z).append(spot)
-				else:
-					_bucket(coffee, x, z).append(spot)
-	_scatter(_cane(), cane, 260.0, false)
-	_scatter(_coffee(), coffee, 260.0, false)
-	_scatter(_vine(), vines, 260.0, false)
-	_scatter(_pineapple(), pines, 220.0, false)
-	_scatter(_heliconia(), bushes, 220.0, false)
+				var kind := crop if crop else ("cane" if y < 30.0 else "coffee")
+				if (kind == "heliconia" and row > 2) or (kind == "pineapple" and Terrain.lake_ratio(x, z) <= 1.1):
+					continue
+				var t := frame(x, y, z, net.headings[i])
+				if kind != "vine":
+					t = frame(x, y - 0.1, z, rng.randf() * TAU).scaled_local(Vector3(1.0, rng.randf_range(0.8, 1.2), 1.0))
+				if kind == "pineapple":
+					t = t.scaled_local(Vector3.ONE * 0.7)
+				spots.get_or_add(kind, []).append(t)
+	for kind: String in spots:
+		if not _plants.has(kind):
+			_plants[kind] = call("_" + kind)
+		_plant(_plants[kind], spots[kind], 220.0 if kind in ["pineapple", "heliconia"] else CROP_SIGHT, false)
 
 
 func _bucket(spots: Dictionary, x: float, z: float) -> Array:
@@ -782,24 +835,28 @@ func _bucket(spots: Dictionary, x: float, z: float) -> Array:
 
 func _scatter(mesh: ArrayMesh, spots: Dictionary, distance: float, shadows: bool) -> void:
 	for cell: Vector2i in spots:
-		var list: Array = spots[cell]
-		var mid := Vector3((cell.x + 0.5) * 160.0, list[0].origin.y, (cell.y + 0.5) * 160.0)
-		var mm := MultiMesh.new()
-		mm.transform_format = MultiMesh.TRANSFORM_3D
-		mm.mesh = mesh
-		mm.instance_count = list.size()
-		for i in list.size():
-			var t: Transform3D = list[i]
-			t.origin -= mid
-			mm.set_instance_transform(i, t)
-		var node := MultiMeshInstance3D.new()
-		node.multimesh = mm
-		node.material_override = _solid
-		node.position = mid
-		node.visibility_range_end = distance
-		node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows \
-			else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
-		add_child(node)
+		_plant(mesh, spots[cell], distance, shadows)
+
+
+## Many copies of the same plant, drawn in one go.
+func _plant(mesh: ArrayMesh, list: Array, distance: float, shadows: bool) -> void:
+	var mid: Vector3 = list[list.size() / 2].origin
+	var mm := MultiMesh.new()
+	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.mesh = mesh
+	mm.instance_count = list.size()
+	for i in list.size():
+		var t: Transform3D = list[i]
+		t.origin -= mid
+		mm.set_instance_transform(i, t)
+	var node := MultiMeshInstance3D.new()
+	node.multimesh = mm
+	node.material_override = _solid
+	node.position = mid
+	node.visibility_range_end = distance
+	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows \
+		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
+	add_child(node)
 
 
 ## Samán: the wide umbrella tree of the Cauca valley.

@@ -1,52 +1,50 @@
 name: web
 
-# Exports the web build and publishes it to GitHub Pages.
-# Run it by hand from main: gh workflow run pages.yml --ref main. Pages rejects deploys from tags.
+# Builds the web version in every pull request, and publishes it to GitHub Pages when it is run by hand from main:
+# gh workflow run pages.yml --ref main. Pages rejects deploys from tags.
 on:
   workflow_dispatch:
+  pull_request:
 
 permissions:
   contents: read
-  pages: write
-  id-token: write
-
-concurrency:
-  group: pages
-  cancel-in-progress: true
 
 jobs:
-  publish:
+  build:
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    environment:
-      name: github-pages
-      url: ${{ steps.deploy.outputs.page_url }}
+    timeout-minutes: 15
     env:
       GODOT: 4.7.2-stable
     steps:
-      - uses: actions/checkout@v4
-      - name: Download Godot and the web template
+      - uses: actions/checkout@v7
+      - name: Download Godot and ffmpeg
         run: |
           base="https://github.com/godotengine/godot/releases/download/$GODOT"
-          editor="Godot_v${GODOT}_linux.x86_64.zip"
-          templates="Godot_v${GODOT}_export_templates.tpz"
-          curl -sSfLO "$base/$editor" & curl -sSfLO "$base/$templates" & wait
-          curl -sSfL "$base/SHA512-SUMS.txt" | grep -E "  ($editor|$templates)$" | sha512sum -c -
-          unzip -q "$editor" && mv "Godot_v${GODOT}_linux.x86_64" godot
-          dir="$HOME/.local/share/godot/export_templates/${GODOT/-/.}"
-          mkdir -p "$dir"
-          unzip -q -j "$templates" "templates/web_nothreads_release.zip" "templates/web_nothreads_debug.zip" "templates/version.txt" -d "$dir"
-          rm "$editor" "$templates"
-      - name: Export
-        run: |
-          mkdir -p build/web
-          ./godot --headless --path . --import
-          ./godot --headless --path . --export-release Web build/web/index.html
-          test -s build/web/index.wasm && test -s build/web/index.pck
-          cp docs/trailer.mp4 build/web/
-      - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+          file="Godot_v${GODOT}_linux.x86_64.zip"
+          curl -sSfLO "$base/$file"
+          curl -sSfL "$base/SHA512-SUMS.txt" | grep "  $file$" | sha512sum -c -
+          unzip -q "$file" && mv "Godot_v${GODOT}_linux.x86_64" godot
+          sudo apt-get update -qq && sudo apt-get install -y -qq --no-install-recommends ffmpeg > /dev/null
+      - name: Build
+        run: python3 tools/web_build.py ./godot
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: build/web
+
+  publish:
+    needs: build
+    if: github.event_name == 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      pages: write
+      id-token: write
+    concurrency:
+      group: pages
+      cancel-in-progress: true
+    environment:
+      name: github-pages
+      url: ${{ steps.deploy.outputs.page_url }}
+    steps:
       - id: deploy
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5

@@ -20,6 +20,13 @@ func run_async() -> void:
 		await _tree.process_frame
 	check(game.ready_to_play, "the world finishes loading")
 	check(game.screens.current() == "home", "starts at the home screen")
+	var visible := game.world.get_child_count()
+	for _i in 4000:
+		if game.world.complete:
+			break
+		await _tree.process_frame
+	check(game.world.complete and game.world.get_child_count() > visible, "far roads and crops arrive later")
+	check(game.sounds._loops.size() == 4 and game.sounds._shots.size() == 11, "every sound is ready")
 	game.set_language("en")
 	check(not game.has_progress(), "choosing a language is not a trip to continue")
 	game.set_language("es")
