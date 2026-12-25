@@ -1,9 +1,8 @@
 name: web
 
 # Exports the web build and publishes it to GitHub Pages.
+# Run it by hand from main: gh workflow run pages.yml --ref main. Pages rejects deploys from tags.
 on:
-  push:
-    tags: ["v*"]
   workflow_dispatch:
 
 permissions:
