@@ -18,15 +18,16 @@ Game une todo, guarda la partida y aplica las reglas.
 | `src/traffic` | Carros, chivas y semáforo |
 | `src/core` | Viajes, GPS, cámara y partida guardada |
 | `src/ui` | Tablero, controles táctiles, mapa y menús |
-| `src/audio` | Efectos sintetizados al arrancar y la radio |
+| `src/audio` | Efectos sintetizados y la radio |
 | `tools` | Hornear el terreno, componer la música, piloto automático, capturas, tráiler e icono |
+| `web` | La página del navegador y la receta de su motor |
 | `tests` | Pruebas sin dependencias |
 
 ## Decisiones
 
 **Física propia en vez de cuerpos rígidos.** El camión avanza a 90 pasos por segundo sobre una superficie calculada con fórmulas. Así se controla con exactitud el agarre, el volcamiento y el tráiler, y las pruebas son repetibles.
 
-**Terreno horneado.** `tools/bake_terrain.gd` resuelve las montañas alrededor de las vías (relajación multigrid) y las guarda en `data/terrain.bin`, de unos 670 KB. Si cambias `RoadData`, vuelve a correrlo:
+**Terreno horneado.** `tools/bake_terrain.gd` resuelve las montañas alrededor de las vías (relajación multigrid) y las guarda en `data/terrain.bin`, de unos 200 KB: cada altura se guarda como la diferencia con sus vecinas. Si cambias `RoadData`, vuelve a correrlo:
 
 ```bash
 godot --headless --path . --script tools/bake_terrain.gd
@@ -51,6 +52,22 @@ python tools/music.py ruta/a/ffmpeg
 **Comparación con el original.** `tests/golden/original.json` guarda medidas y recorridos del prototipo web. Si una prueba de física falla, cambió la forma de manejar: hay que decidir si fue a propósito y volver a grabar.
 
 **Renderizador de compatibilidad.** Usa OpenGL, para que sirva en celulares sencillos y en el navegador.
+
+## La versión web
+
+Tiene que abrir rápido con internet lento, así que lo primero que se descarga es solo lo que necesita la primera imagen. Antes eran 15 MB y ahora son 3.
+
+**Un motor a la medida.** El Godot oficial para navegador trae física, navegación, realidad virtual y mucho más que este juego no usa. `.github/workflows/web-engine.yml` compila uno sin eso (`web/engine/classes.gdbuild` dice qué clases sobran) y lo guarda en la entrega `web-engine-4.7.2`. `web/engine/godot.web.zip.sha256` dice cuál es el que se probó.
+
+**Sombreadores solo cuando hacen falta.** Godot prepara al arrancar la versión de cada sombreador con todas las luces posibles, y en Windows el navegador tarda más de dos segundos en traducir cada una. `web/engine/lazy_shaders.patch` lo deja para cuando algo se dibuja, y ahí la escena solo pide la del sol.
+
+**La página.** `web/shell.html` muestra una foto del menú con el botón en el mismo sitio, baja el motor y el juego comprimidos con xz (un tercio menos que gzip) y guarda una copia en el navegador. El juego le habla con `WebPage`.
+
+**El mundo en dos partes.** `World.build()` arma lo que se ve desde el camión y `World.finish()` pone las vías y los cultivos lejanos con el menú ya en pantalla. Los sonidos también se sintetizan en ese momento, y las canciones suenan mientras se descargan.
+
+```bash
+python tools/web_build.py ruta/a/godot     # deja la página lista en build/web; necesita ffmpeg
+```
 
 ## Exportar
 

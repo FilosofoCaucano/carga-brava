@@ -71,7 +71,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder := args[1] if args.size() > 1 else ""
 	_overlay()
-	while not game.ready_to_play:
+	while not game.world.complete:
 		await process_frame
 	game.screens.close()
 	game.camera.orbit = false

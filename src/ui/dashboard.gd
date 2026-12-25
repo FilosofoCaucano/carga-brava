@@ -9,10 +9,20 @@ var slope := 0                 ## Percent; 0 hides the sign.
 var values := [1.0, 0.0, 0.0, 0.0, 0.0, 1.0]
 var alerts := [0, 0, 0, -1, -1, 0]   ## -1 not in use, 0 fine, 1 careful, 2 critical
 
+var _drawn := []
+
 
 func _init() -> void:
 	custom_minimum_size = Vector2(330, 104)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+
+
+## Draws again only when a figure, a colour or the length of a bar changed.
+func refresh() -> void:
+	var now := [speed, slope, alerts, values.map(func(v: float) -> int: return roundi(clampf(v, 0.0, 1.0) * 66.0))]
+	if now != _drawn:
+		_drawn = now
+		queue_redraw()
 
 
 func _draw() -> void:

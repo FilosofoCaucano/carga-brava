@@ -5,7 +5,11 @@ extends Camera3D
 enum View { CHASE, CAB, AERIAL }
 
 var view := View.CHASE
-var orbit := false             ## Menu mode.
+var orbit := false:            ## Menu mode.
+	set(on):
+		if on and not orbit:
+			_orbit_from = Time.get_ticks_msec()
+		orbit = on
 
 var _terrain: Terrain
 var _hit := RoadHit.new()
@@ -15,6 +19,7 @@ var _look := Vector3.ZERO
 var _snap := true
 var _peek := 0.0               ## Keeps the aerial view for a moment while reversing into a dock.
 var _held := Vector3.INF       ## Camera spot while the truck falls or rolls.
+var _orbit_from := 0
 
 
 func setup(terrain: Terrain) -> void:
@@ -95,7 +100,7 @@ func _chase(dt: float, p: TruckPhysics, at: Vector3, fwd: Vector3, fast: float, 
 
 
 func _orbit(at: Vector3, fwd: Vector3, heading: float, long: bool) -> void:
-	var a := heading + 2.35 + sin(Time.get_ticks_msec() * 22e-5) * 0.35
+	var a := heading + 2.35 + sin((Time.get_ticks_msec() - _orbit_from) * 22e-5) * 0.35
 	var r := 19.0 if long else 12.5
 	var mid := at - (fwd * 5.0 if long else Vector3.ZERO)
 	var from := mid + Vector3(sin(a) * r, 6.0 if long else 4.2, cos(a) * r)

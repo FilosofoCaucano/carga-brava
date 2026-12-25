@@ -37,14 +37,6 @@ func floor_quad(a: Vector3, b: Vector3, c: Vector3, d: Vector3, color: Color) ->
 		quad(d, c, b, a, color)
 
 
-## Same idea for a single triangle: used by the terrain, split along one diagonal.
-func floor_quad_half(a: Vector3, m: Vector3, c: Vector3, color: Color) -> void:
-	if (c - a).cross(m - a).y >= 0.0:
-		tri(a, m, c, color)
-	else:
-		tri(a, c, m, color)
-
-
 ## Box centred on `center` in the space of `t`. `taper` shrinks the top, for roofs and hoods.
 func box(t: Transform3D, center: Vector3, size: Vector3, color: Color, taper := Vector2.ONE) -> void:
 	var h := size * 0.5
@@ -88,13 +80,15 @@ func wheel(t: Transform3D, radius: float, width: float, tyre: Color, hub: Color)
 
 
 func mesh() -> ArrayMesh:
-	var out := ArrayMesh.new()
-	if _v.is_empty():
-		return out
+	return ArrayMesh.new() if _v.is_empty() else from_arrays(_v, _n, _c)
+
+
+static func from_arrays(points: PackedVector3Array, normals: PackedVector3Array, colors: PackedColorArray) -> ArrayMesh:
 	var arrays := []
 	arrays.resize(Mesh.ARRAY_MAX)
-	arrays[Mesh.ARRAY_VERTEX] = _v
-	arrays[Mesh.ARRAY_NORMAL] = _n
-	arrays[Mesh.ARRAY_COLOR] = _c
+	arrays[Mesh.ARRAY_VERTEX] = points
+	arrays[Mesh.ARRAY_NORMAL] = normals
+	arrays[Mesh.ARRAY_COLOR] = colors
+	var out := ArrayMesh.new()
 	out.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
 	return out

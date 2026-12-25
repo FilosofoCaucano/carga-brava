@@ -42,7 +42,7 @@ func _run() -> void:
 	var args := OS.get_cmdline_user_args()
 	var folder := args[0] if args else "user://"
 	var t0 := Time.get_ticks_msec()
-	while not game.ready_to_play:
+	while not game.world.complete:
 		await process_frame
 	print("World ready in %d ms, %d obstacles" % [Time.get_ticks_msec() - t0, game.world.obstacles.count])
 	for shot: String in SHOTS:

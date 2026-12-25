@@ -232,6 +232,7 @@ func _tail(parent: Node3D, z: float) -> void:
 	parent.add_child(_part(lights, _brake_material))
 	var motto := Label3D.new()
 	motto.text = MOTTOES[spec.id]
+	motto.font = UiKit.font(700)
 	motto.font_size = 48
 	motto.pixel_size = 0.0036
 	motto.outline_size = 0

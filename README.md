@@ -38,7 +38,7 @@ Desde la versión 0.2 también puedes cruzar el río Cauca: viñedos en Riofrío
 
 ## Jugar
 
-**Navegador:** abre [filosofocaucano.github.io/carga-brava](https://filosofocaucano.github.io/carga-brava/). La primera vez descarga unos 45 MB.
+**Navegador:** abre [filosofocaucano.github.io/carga-brava](https://filosofocaucano.github.io/carga-brava/). Abre en segundos: la primera descarga pesa unos 3 MB y las siguientes veces ya está guardada.
 
 **Android:** descarga `carga-brava.apk` de la sección *Releases*, ábrelo en el celular y permite instalar desde esa fuente. Necesita Android 7 o superior de 64 bits.
 
@@ -76,7 +76,8 @@ Cómo está armado por dentro: [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md).
 
 - Juego: Willian David Correa. Nació como prototipo web en Three.js y se portó a Godot con ayuda de Claude.
 - Música: original, escrita como notas en `tools/music.py`, con instrumentos sintetizados.
-- Letra: [Overpass](https://github.com/RedHatOfficial/Overpass), licencia SIL OFL 1.1 (`assets/fonts/OFL.txt`).
+- Letra: [Overpass](https://github.com/RedHatOfficial/Overpass), licencia SIL OFL 1.1 (`assets/fonts/OFL.txt`), recortada a las letras que usa el juego.
+- En el navegador, la descarga se descomprime con [xz-decompress](https://github.com/httptoolkit/xz-decompress), licencia MIT.
 - Los pueblos son reales; las empresas, las vías y las distancias son inventadas.
 
 Código con licencia [MIT](LICENSE).

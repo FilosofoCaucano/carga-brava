@@ -16,4 +16,4 @@ static func wrap_angle(a: float) -> float:
 
 ## Colour from a 0xRRGGBB integer.
 static func rgb(hex: int) -> Color:
-	return Color8((hex >> 16) & 255, (hex >> 8) & 255, hex & 255)
+	return Color.from_rgba8((hex >> 16) & 255, (hex >> 8) & 255, hex & 255)
