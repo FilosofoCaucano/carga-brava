@@ -23,7 +23,8 @@ También puedes cruzar el río Cauca: viñedos en Riofrío, bosque de niebla, el
 | ![La plaza de Tuluá, con su iglesia](docs/img/square.jpg) | ![Una calle con balcones y tiendas](docs/img/town.jpg) |
 | ![Bugalagrande de noche, con las ventanas encendidas](docs/img/evening.jpg) | ![Camión pintado de chiva](docs/img/chiva.jpg) |
 | ![Quiebrapatas, vía destapada](docs/img/dirt.jpg) | ![Bosque de niebla](docs/img/mist.jpg) |
-| ![Puente sobre el río Cauca](docs/img/bridge.jpg) | ![Mapa con la ruta](docs/img/map.jpg) |
+| ![Puente sobre el río Cauca](docs/img/bridge.jpg) | ![Puerto de Buenaventura](docs/img/port.jpg) |
+| ![Mapa con la ruta](docs/img/map.jpg) | ![El taller, donde se compran los camiones](docs/img/shop.jpg) |
 
 ## Qué trae
 

@@ -23,7 +23,7 @@ const SHOTS := {
 	"port": {"truck": "mula", "road": 34, "at": 0.2, "clock": 9.0, "job": "muelle"},
 	"quay": {"truck": "troque", "yard": "marea", "clock": 16.5},
 	"map": {"truck": "turbo", "road": 3, "at": 0.45, "clock": 9.0, "screen": "map", "job": "cafe"},
-	"shop": {"truck": "troque", "yard": "t1", "clock": 9.0, "screen": "shop"},
+	"shop": {"truck": "turbo", "yard": "t1", "clock": 9.0, "screen": "shop", "owned": ["turbo"], "money": 2100},
 	"pause": {"truck": "turbo", "road": 3, "at": 0.45, "clock": 9.0, "screen": "pause"},
 }
 
@@ -37,7 +37,6 @@ func _initialize() -> void:
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path))
 	game = load("res://main.tscn").instantiate()
 	game.save.language = "es"
-	game.save.owned = TruckSpec.IDS.duplicate()
 	root.add_child(game)
 	_run()
 
@@ -57,6 +56,8 @@ func _run() -> void:
 
 
 func _shoot(shot: String, d: Dictionary, folder: String) -> void:
+	game.save.money = d.get("money", 480)
+	game.save.owned = Array(d.get("owned", TruckSpec.IDS)).duplicate()
 	game.save.chiva[d.truck] = 1 if d.get("chiva", false) else 0
 	game.choose_truck(d.truck)
 	game._rebuild_model()
