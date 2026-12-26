@@ -31,11 +31,12 @@ func test_bigger_trucks_earn_more() -> void:
 func test_every_cargo_can_be_picked_up() -> void:
 	var yards := {}
 	for cargo: String in JobBoard.CARGO:
-		var from := net.site(JobBoard.CARGO[cargo].from)
-		check(from != null and from.kind == "depot", "%s has a depot" % cargo)
-		yards[from.id] = true
-	for s in net.sites:
-		check(s.kind != "depot" or yards.has(s.id), "%s sends something" % s.title)
+		yards[JobBoard.CARGO[cargo].from] = cargo
+	for region: String in RoadData.REGIONS:
+		for data: Dictionary in RoadData.REGIONS[region].SITES:
+			if data.kind == "depot":
+				check(yards.erase(data.id), "%s sends something" % data.n)
+	check(yards.is_empty(), "every cargo has a depot: %s" % [yards])
 
 
 func test_urgent_cargo_pays_more_for_less_time() -> void:

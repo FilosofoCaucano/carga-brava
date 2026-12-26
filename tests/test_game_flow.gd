@@ -192,6 +192,8 @@ func _cab(game: Game) -> void:
 	for cargo: String in JobBoard.CARGO:
 		var net := game.world.net
 		var from := net.site(JobBoard.CARGO[cargo].from)
+		if from == null:
+			from = net.site("saman")     # It belongs to another region: here only its body matters.
 		game.accept_job(JobBoard.make(net, cargo, from, net.site("berta" if from.id != "berta" else "cafe"), game.truck.spec.capacity))
 		game.load_cargo()
 		check(game.model.is_inside_tree() and game.truck.load_ratio > 0.0, "the body for %s can be built" % cargo)

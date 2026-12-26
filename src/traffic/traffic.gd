@@ -272,6 +272,8 @@ func _touch(car: Car, bodies: Array[Vector4]) -> void:
 
 func _watch_red_light(dt: float) -> void:
 	_fine_cooldown = maxf(0.0, _fine_cooldown - dt)
+	if not _net.junctions.has(LIGHT):
+		return
 	var j: Dictionary = _net.junctions[LIGHT]
 	var d := Vector2(j.x - _truck.x, j.z - _truck.z).length()
 	if d < 11.0 and not _inside_light and _fine_cooldown <= 0.0:

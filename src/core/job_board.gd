@@ -1,6 +1,7 @@
 class_name JobBoard
 extends RefCounted
-## Freight offers. Pay depends on distance, climb, weight and how delicate the cargo is.
+## Freight offers of the region in use. Pay depends on distance, climb, weight, how delicate the cargo is and how hard
+## the region is.
 
 const CARGO := {
 	"sugar": {"from": "saman", "max": 34.0, "body": "stakes"},
@@ -12,6 +13,17 @@ const CARGO := {
 	"pineapple": {"from": "pina", "max": 20.0, "body": "stakes"},
 	"container": {"from": "muelle", "max": 34.0, "body": "container"},
 	"fish": {"from": "marea", "max": 8.0, "body": "box", "urgent": true},
+	"citrus": {"from": "citricos", "max": 20.0, "body": "stakes"},
+	"plantain": {"from": "platano", "max": 20.0, "body": "stakes"},
+	"flowers": {"from": "flores", "max": 10.0, "body": "box", "urgent": true},
+	"bamboo": {"from": "guadua", "max": 34.0, "body": "flatbed"},
+	"arracacha": {"from": "arracacha", "max": 20.0, "body": "stakes"},
+	"clothes": {"from": "ropa", "max": 12.0, "body": "box"},
+	"chorizo": {"from": "chorizo", "max": 8.0, "body": "box", "urgent": true},
+	"panela": {"from": "panela", "max": 20.0, "body": "stakes"},
+	"roasted": {"from": "tostado", "max": 16.0, "body": "box", "fragile": true},
+	"tools": {"from": "herrajes", "max": 34.0, "body": "flatbed"},
+	"potato": {"from": "papa", "max": 34.0, "body": "stakes"},
 }
 const NEARBY := 3        ## Offers from the closest yards...
 const FAR_AWAY := 2      ## ...and some from anywhere, so there is always a long trip.
@@ -22,6 +34,8 @@ static func offers(net: RoadNetwork, capacity: float, near: Vector2, rng: Random
 	for cargo: String in CARGO:
 		var data: Dictionary = CARGO[cargo]
 		var from := net.site(data.from)
+		if from == null:
+			continue     # It is loaded in another region.
 		var targets := net.sites.filter(func(s: Site) -> bool:
 			return s.kind == "depot" and s != from and s.town != from.town)
 		var to: Site = targets[rng.randi() % targets.size()]
@@ -41,6 +55,7 @@ static func make(net: RoadNetwork, cargo: String, from: Site, to: Site, capacity
 	var tons := minf(capacity, data.max)
 	var climb := maxf(0.0, to.y - from.y)
 	var pay := (90.0 + route.length * 0.055 + climb * 0.45) * (0.62 + tons * 0.115)
+	pay *= RoadData.pay
 	pay *= 1.25 if data.get("fragile", false) else 1.0
 	pay *= 1.35 if data.get("urgent", false) else 1.0
 	var hurry := 0.9 if data.get("urgent", false) else 1.12

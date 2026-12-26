@@ -18,6 +18,7 @@ const PAD_AXES := {
 const SAVE_EVERY := 12.0
 
 var save := SaveGame.restore()
+var region := RoadData.use(save.region)     ## Before the world, which is built from the map in use.
 var world := World.new()
 var sky := DaySky.new()
 var traffic := Traffic.new()
@@ -39,6 +40,7 @@ var _accumulator := 0.0
 var _save_timer := 0.0
 var _hint_timer := 4.0
 var _actions: Array = []
+var _sounds_ready := false
 
 
 func _ready() -> void:
@@ -68,10 +70,15 @@ func _ready() -> void:
 
 ## Where the first picture is taken from: the truck of the saved trip or the starting yard.
 func _eye() -> Vector2:
-	if save.pose:
+	if save.pose and save.arrival == "":
 		return Vector2(save.pose[0], save.pose[1])
-	var home := world.net.site("t1")
+	var home := _first_yard()
 	return Vector2(home.road_x, home.road_z)
+
+
+func _first_yard() -> Site:
+	var gate := world.net.site(save.arrival)
+	return gate if gate else world.net.site(RoadData.home)
 
 
 func _start() -> void:
@@ -101,24 +108,32 @@ func _start() -> void:
 	sounds.enabled = save.sound
 	radio.tune(save.radio)
 	_put_truck(save.truck)
-	if save.pose:
+	if save.pose and save.arrival == "":
 		truck.place(save.pose[0], save.pose[1], save.pose[2], save.pose[3])
 	else:
-		_park_at(world.net.site("t1"))
+		_park_at(_first_yard())
 	if save.job:
 		navigator.go_to(world.net.site(save.job.to if save.job.loaded else save.job.from))
 	refresh_offers()
 	ready_to_play = true
-	show_home()
+	if save.arrival == "":
+		show_home()
+	else:
+		save.arrival = ""
+		play()
+		hud.say(tr("region_" + region), false, 5.0)
 	for _i in 2:
 		await get_tree().process_frame     # By then the first picture is drawn.
 	WebPage.ready()
 	await sounds.prepare()
+	_sounds_ready = true
 	await world.finish()
 
 
 func _bind_input() -> void:
 	for action: String in KEYS:
+		if InputMap.has_action(action):
+			continue     # The scene has started again: this is another region.
 		InputMap.add_action(action, 0.2)
 		for code: Key in KEYS[action]:
 			var key := InputEventKey.new()
@@ -146,7 +161,7 @@ func _process(delta: float) -> void:
 		_accumulator += dt
 		while _accumulator >= TruckPhysics.STEP and playing:
 			_accumulator -= TruckPhysics.STEP
-			truck.rain = sky.rain
+			truck.rain = 0.0 if sheltered() else sky.rain
 			truck.step(TruckPhysics.STEP)
 			traffic.step(TruckPhysics.STEP, truck)
 			if save.job and save.job.loaded:
@@ -163,9 +178,14 @@ func _process(delta: float) -> void:
 			store()
 	model.update(truck, sky.night)
 	camera.follow(dt, truck, model)
+	sky.sheltered = sheltered()
 	sky.paint(model.position, camera.global_position)
 	world.show_signals(traffic.axis, traffic.phase)
 	world.towns.show_night(sky.night)
+
+
+func sheltered() -> bool:
+	return truck.on.edge >= 0 and world.net.in_tunnel(truck.on.index)
 
 
 func _read_controls() -> void:
@@ -433,7 +453,7 @@ func buy_truck(id: String) -> void:
 func choose_truck(id: String) -> void:
 	if id not in save.owned:
 		return
-	var here := truck.on.pad if truck.on.pad else world.net.site("t1")
+	var here := truck.on.pad if truck.on.pad else world.net.site(RoadData.home)
 	if save.job:
 		save.job = {}
 		go_to(null, false)
@@ -666,7 +686,49 @@ func available_actions() -> Array:
 			return out
 		"shop":
 			return [[tr("enter_shop"), open_shop, true]]
+		"gate":
+			return [["%s %s" % [tr("cross_to"), tr("region_" + s.leads_to)], cross.bind(s), true]]
 	return []
+
+
+# --- Regions ----------------------------------------------------------------------------------------
+
+## Goes through a toll gate. The first time, the region asks for experience and for its toll.
+func cross(gate: Site) -> void:
+	var map: GDScript = RoadData.REGIONS[gate.leads_to]
+	var stay := [tr("back_to_game"), play]
+	if save.job:
+		_stop()
+		screens.show_dialog(gate.title, tr("gate_busy"), [], [stay])
+	elif gate.leads_to in save.open or map.TOLL == 0:
+		_travel(gate)
+	else:
+		_stop()
+		var pay := ["%s  %s" % [tr("pay_toll"), SaveGame.pesos(map.TOLL)], func() -> void:
+			save.money -= map.TOLL
+			save.open.append(gate.leads_to)
+			sounds.play("cash")
+			_travel(gate)]
+		var allowed: bool = save.delivered >= map.TRIPS and save.money >= map.TOLL
+		screens.show_dialog("%s, %s" % [tr("region_" + gate.leads_to), tr("zone_%d" % map.LEVEL)],
+			tr("gate_tip") % [map.TRIPS, save.delivered, SaveGame.pesos(map.TOLL)], [], [pay, stay] if allowed else [stay])
+
+
+## The other region is another map: the scene starts again with it, and this one leaves the memory.
+func _travel(gate: Site) -> void:
+	_stop()
+	save.region = gate.leads_to
+	save.arrival = gate.id
+	save.pose = []
+	save.store()
+	ready_to_play = false
+	screens.show_loading()
+	world.leaving = true
+	while not _sounds_ready:     # They are made little by little: let them end.
+		await get_tree().process_frame
+	await get_tree().process_frame
+	if get_tree().current_scene == self:
+		get_tree().reload_current_scene()
 
 
 # --- HUD --------------------------------------------------------------------------------------------

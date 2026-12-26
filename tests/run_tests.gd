@@ -17,6 +17,7 @@ func _run() -> void:
 			continue
 		if not filters.is_empty() and not Array(filters).any(func(f: String) -> bool: return f in file):
 			continue
+		RoadData.use(RoadData.FIRST)     # Each suite starts in the first region.
 		var suite: TestCase = load("res://tests/" + file).new()
 		var start := Time.get_ticks_msec()
 		for method in suite.get_method_list():

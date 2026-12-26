@@ -56,7 +56,7 @@ func setup(world: World, solid: Material, eye: Vector2) -> void:
 ## What there is to build, in small steps. Squares go first: houses take the ground that is left.
 func steps() -> Array[Callable]:
 	var out: Array[Callable] = []
-	for data in RoadData.SQUARES:
+	for data in RoadData.squares:
 		out.append(_square.bind(data))
 	for r in net.roads:
 		if r.town:

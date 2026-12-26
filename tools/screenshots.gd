@@ -1,6 +1,7 @@
 extends SceneTree
 ## Opens the real game, visits a few spots and saves screenshots. Used for the README and to review changes.
 ## Usage: godot --path . --resolution 1280x720 --script tools/screenshots.gd -- <folder> [shot ...]
+## Only one region is open at a time: the one of the first shot in the list.
 
 const SHOTS := {
 	"home": {"truck": "troque", "road": 17, "at": 0.35, "screen": "home", "clock": 16.6},
@@ -22,6 +23,18 @@ const SHOTS := {
 	"coast": {"truck": "mula", "road": 31, "at": 0.9, "clock": 17.2, "job": "muelle"},
 	"port": {"truck": "mula", "road": 34, "at": 0.2, "clock": 9.0, "job": "muelle"},
 	"quay": {"truck": "troque", "yard": "marea", "clock": 16.5},
+	"mouth": {"truck": "troque", "road": 48, "at": 0.17, "clock": 10.0, "gas": 1.0, "job": "aceros"},
+	"tunnel": {"truck": "mula", "road": 48, "at": 0.5, "clock": 10.0, "gas": 1.0, "job": "aceros"},
+	"pass": {"truck": "troque", "road": 51, "at": 0.3, "clock": 16.0, "gas": 1.0},
+	"quindio": {"truck": "turbo", "road": 39, "at": 0.2, "clock": 9.0},
+	"gate": {"truck": "turbo", "yard": "peaje", "clock": 9.5, "cam": [-15.0, 6.0, 20.0], "look": [0.0, 3.4, -8.0], "fov": 60.0},
+	"gate_dialog": {"truck": "turbo", "yard": "peaje", "clock": 9.5, "screen": "gate"},
+	"eje_map": {"region": "eje", "truck": "turbo", "yard": "peaje", "clock": 9.0, "screen": "map"},
+	"viaduct": {"region": "eje", "truck": "mula", "road": 6, "at": 0.4, "clock": 16.5, "gas": 1.0},
+	"pereira": {"region": "eje", "truck": "turbo", "road": 2, "at": 0.15, "clock": 9.0},
+	"manizales": {"region": "eje", "truck": "troque", "road": 12, "at": 0.9, "clock": 7.5, "gas": 1.0},
+	"manizales_square": {"region": "eje", "truck": "turbo", "road": 13, "at": 0.15, "clock": 10.0},
+	"termales": {"region": "eje", "truck": "turbo", "road": 16, "at": 0.5, "clock": 15.0, "gas": 1.0},
 	"map": {"truck": "turbo", "road": 3, "at": 0.45, "clock": 9.0, "screen": "map", "job": "cafe"},
 	"shop": {"truck": "turbo", "yard": "t1", "clock": 9.0, "screen": "shop", "owned": ["turbo"], "money": 2100},
 	"pause": {"truck": "turbo", "road": 3, "at": 0.45, "clock": 9.0, "screen": "pause"},
@@ -35,6 +48,10 @@ var game: Game
 func _initialize() -> void:
 	SaveGame.path = "user://screenshots-save.json"
 	DirAccess.remove_absolute(ProjectSettings.globalize_path(SaveGame.path))
+	var wanted := OS.get_cmdline_user_args().slice(1)
+	var fresh := SaveGame.new()
+	fresh.region = SHOTS[wanted[0]].get("region", RoadData.FIRST) if wanted else RoadData.FIRST
+	fresh.store()
 	game = load("res://main.tscn").instantiate()
 	game.save.language = "es"
 	root.add_child(game)
@@ -49,7 +66,7 @@ func _run() -> void:
 		await process_frame
 	print("World ready in %d ms, %d obstacles" % [Time.get_ticks_msec() - t0, game.world.obstacles.count])
 	for shot: String in SHOTS:
-		if args.size() > 1 and shot not in args.slice(1):
+		if (args.size() > 1 and shot not in args.slice(1)) or SHOTS[shot].get("region", RoadData.FIRST) != RoadData.region:
 			continue
 		await _shoot(shot, SHOTS[shot], folder)
 	quit()
@@ -97,6 +114,7 @@ func _shoot(shot: String, d: Dictionary, folder: String) -> void:
 		"map": game.open_map()
 		"shop": game.open_shop()
 		"pause": game.pause()
+		"gate": game.cross(game.world.net.site("peaje"))
 	var eye: Camera3D
 	if d.has("cam"):
 		# A free camera. "cam" and "look" are metres to the side, up and forward, seen from the truck.

@@ -3,18 +3,18 @@ extends RefCounted
 ## Height field around the roads.
 ##
 ## The mountains are solved once by `tools/bake_terrain.gd` (a multigrid relaxation that takes a few
-## seconds) and stored in `data/terrain.bin`. At runtime this class only loads and samples it.
+## seconds) and stored in `data/`, one file for each region. At runtime this class only loads and samples it.
 
 const CELL := 8.0
-const PATH := "res://data/terrain.bin"
 const MARGIN := 130.0
 
 var net: RoadNetwork
-var origin := RoadNetwork.ORIGIN - Vector2(MARGIN, MARGIN)
-var nx := ceili((RoadNetwork.EXTENT.x + 2.0 * MARGIN) / CELL) + 1
-var nz := ceili((RoadNetwork.EXTENT.y + 2.0 * MARGIN) / CELL) + 1
+var origin := RoadData.origin - Vector2(MARGIN, MARGIN)
+var nx := ceili((RoadData.extent.x + 2.0 * MARGIN) / CELL) + 1
+var nz := ceili((RoadData.extent.y + 2.0 * MARGIN) / CELL) + 1
 var heights := PackedFloat32Array()
 var road_dist := PackedFloat32Array()   ## Approximate distance to the closest road.
+var holes := {}                         ## Cells that a tunnel crosses: they are not drawn.
 var fixed := PackedByteArray()          ## 1 where the cell belongs to a road bed or a yard.
 
 
@@ -23,7 +23,7 @@ func _init(network: RoadNetwork) -> void:
 
 
 func load_baked() -> bool:
-	var f := FileAccess.open(PATH, FileAccess.READ)
+	var f := FileAccess.open(RoadData.terrain, FileAccess.READ)
 	if f == null or f.get_32() != nx or f.get_32() != nz:
 		return false
 	var n := nx * nz
@@ -31,14 +31,31 @@ func load_baked() -> bool:
 	heights = _unpack(raw, 0)
 	road_dist = _unpack(raw, n * 2)
 	fixed = raw.slice(n * 4)
+	_open_tunnels()
 	return true
+
+
+func _open_tunnels() -> void:
+	for r in net.roads:
+		if r.tunnel.x < 0.0:
+			continue
+		var axis := net.tunnel_axis(r)
+		var dir: Vector2 = axis.dir
+		for step in int(axis.length / 4.0) + 1:
+			var x: float = axis.from.x + dir.x * step * 4.0
+			var z: float = axis.from.z + dir.y * step * 4.0
+			var roof := lerpf(axis.from.y, axis.to.y, step * 4.0 / axis.length) + 9.5
+			for side in range(-10, 11, 5):
+				var i := int((z + dir.x * side - origin.y) / CELL) * nx + int((x - dir.y * side - origin.x) / CELL)
+				if minf(minf(heights[i], heights[i + 1]), minf(heights[i + nx], heights[i + nx + 1])) < roof:
+					holes[i] = true
 
 
 func save_baked() -> void:
 	var raw := _pack(heights)
 	raw.append_array(_pack(road_dist))
 	raw.append_array(fixed)
-	var f := FileAccess.open(PATH, FileAccess.WRITE)
+	var f := FileAccess.open(RoadData.terrain, FileAccess.WRITE)
 	f.store_32(nx)
 	f.store_32(nz)
 	f.store_buffer(raw.compress(FileAccess.COMPRESSION_ZSTD))
@@ -143,18 +160,22 @@ func ground(x: float, z: float, hit: RoadHit) -> float:
 
 ## 0 at the centre of the lake, 1 at its shore.
 static func lake_ratio(x: float, z: float) -> float:
-	var lake: Dictionary = RoadData.LAKE
+	var lake := RoadData.lake
+	if lake.is_empty():
+		return INF
 	return sqrt(pow((-x - lake.x) / lake.rx, 2.0) + pow((z - lake.z) / lake.rz, 2.0))
 
 
 static func river_x(z: float) -> float:
+	if not RoadData.river:
+		return INF
 	return -(170.0 + 45.0 * sin(z / 310.0) + 18.0 * sin(z / 120.0))
 
 
 ## Guard rails go on the side of the ravine, where the drop is bigger than 3 m.
 func place_rails(rng: RandomNumberGenerator) -> void:
 	for i in net.xs.size():
-		if net.on_bridge(i):
+		if net.enclosed(i):
 			net.rails[i] = RoadNetwork.BOTH
 	for r in net.roads:
 		if r.rail_chance <= 0.0:
