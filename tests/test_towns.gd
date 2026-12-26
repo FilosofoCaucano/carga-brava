@@ -43,8 +43,8 @@ func test_yards_are_clear() -> void:
 
 
 func test_every_town_has_a_square_and_houses() -> void:
-	check(RoadData.SQUARES.map(func(q: Dictionary) -> String: return q.town) == RoadData.TOWNS.keys(), "one square in each town")
-	for q in RoadData.SQUARES:
+	check(RoadData.squares.map(func(q: Dictionary) -> String: return q.town) == RoadData.towns.keys(), "one square in each town")
+	for q in RoadData.squares:
 		var r := world.net.roads[q.e]
 		check(r.town, "%s has it on a street" % q.town)
 		var middle := world.net.at(q.e, q.at, q.s * (r.half_width + Towns.FRONT + q.d / 2.0))

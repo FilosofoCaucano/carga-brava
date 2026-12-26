@@ -23,9 +23,12 @@ var gps := "gentle"
 var job := {}
 var pose := []                    ## [x, z, heading, trailer_heading]
 var delivered := 0
+var region := "valle"             ## Map in use, one of RoadData.REGIONS.
+var open := ["valle"]             ## Regions whose toll is already paid.
+var arrival := ""                 ## Yard to appear in after crossing to another region.
 
 const _KEYS := ["money", "truck", "owned", "condition", "fuel", "paint", "chiva", "clock", "language", "steering", "sound", "radio", "camera",
-	"gps", "job", "pose", "delivered"]
+	"gps", "job", "pose", "delivered", "region", "open", "arrival"]
 
 
 func store() -> void:

@@ -226,7 +226,9 @@ func show_map(picked: Site = null) -> void:
 	legend.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 	legend.offset_left = 20
 	legend.offset_top = 16
-	for kind: String in ["depot", "fuel", "shop"]:
+	var level: int = RoadData.REGIONS[RoadData.region].LEVEL
+	legend.add_child(UiKit.label("%s, %s" % [tr("region_" + RoadData.region), tr("zone_%d" % level)], 22, 800, World.LEVEL_COLORS[level - 1].lightened(0.25)))
+	for kind: String in ["depot", "fuel", "shop", "gate"]:
 		legend.add_child(UiKit.label("●  " + tr(kind), 18, 700, MapView.DOTS[kind]))
 	add_child(legend)
 
@@ -279,6 +281,10 @@ func _job_card(col: VBoxContainer, job: Dictionary, active: bool) -> void:
 		c.add_child(UiKit.button(tr("accept"), game.accept_job.bind(job), true))
 
 
+func _difficulty(spec: TruckSpec) -> Label:
+	return UiKit.label("●  " + tr("level_%d" % spec.level), 18, 700, World.LEVEL_COLORS[spec.level - 1].lightened(0.2))
+
+
 ## Buys the truck, or shows how much is missing.
 func _price(card: VBoxContainer, spec: TruckSpec) -> void:
 	var money: int = game.save.money
@@ -306,6 +312,7 @@ func show_shop() -> void:
 		var spec := TruckSpec.of(id)
 		var c := _boxed(col)
 		c.add_child(UiKit.label("%s  ·  %d t" % [spec.title, roundi(spec.capacity)], 23, 800))
+		c.add_child(_difficulty(spec))
 		c.add_child(UiKit.paragraph("%s. %s" % [tr("family_" + id), tr("about_" + id)], 18))
 		if id not in game.save.owned:
 			_price(c, spec)
@@ -327,6 +334,7 @@ func _my_truck(card: VBoxContainer) -> void:
 	title.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 	top.add_child(title)
 	card.add_child(top)
+	card.add_child(_difficulty(spec))
 	if health > 99.0:
 		top.add_child(UiKit.label(tr("like_new"), 18, 600, UiKit.GREEN))
 	else:

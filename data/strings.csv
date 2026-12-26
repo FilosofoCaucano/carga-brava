@@ -128,3 +128,27 @@ cargo_grapes,Uva,Grapes,Uva
 cargo_pineapple,Piña,Pineapple,Abacaxi
 cargo_container,Contenedor,Container,Contêiner
 cargo_fish,Pescado,Fish,Peixe
+gate,Paso a otra región,Way to another region,Passagem para outra região
+region_valle,Valle y Quindío,Valle and Quindío,Valle e Quindío
+region_eje,Risaralda y Caldas,Risaralda and Caldas,Risaralda e Caldas
+zone_1,zona verde,green zone,zona verde
+zone_2,zona amarilla,yellow zone,zona amarela
+zone_3,zona roja,red zone,zona vermelha
+cross_to,Pasar a,Cross to,Passar para
+gate_busy,Entrega o deja el viaje antes de cambiar de región.,Deliver or drop the trip before changing regions.,Entregue ou largue a viagem antes de mudar de região.
+gate_tip,"Subidas más largas y fletes mejor pagos. Pide %d entregas (llevas %d) y un peaje de %s, que se paga una sola vez.","Longer climbs and better pay. It asks for %d deliveries (you have %d) and a toll of %s, paid only once.","Subidas mais longas e fretes mais bem pagos. Pede %d entregas (você tem %d) e um pedágio de %s, pago uma vez só."
+pay_toll,Pagar el peaje,Pay the toll,Pagar o pedágio
+level_1,Fácil de manejar,Easy to drive,Fácil de dirigir
+level_2,Exigente,Demanding,Exigente
+level_3,Difícil,Hard,Difícil
+cargo_citrus,Naranjas,Oranges,Laranjas
+cargo_plantain,Plátano,Plantains,Banana-da-terra
+cargo_flowers,Flores,Flowers,Flores
+cargo_bamboo,Guadua,Bamboo,Bambu
+cargo_arracacha,Arracacha,Arracacha,Mandioquinha
+cargo_clothes,Ropa,Clothes,Roupas
+cargo_chorizo,Chorizos,Chorizos,Linguiças
+cargo_panela,Panela,Panela,Rapadura
+cargo_roasted,Café tostado,Roasted coffee,Café torrado
+cargo_tools,Herramientas,Tools,Ferramentas
+cargo_potato,Papa,Potatoes,Batata

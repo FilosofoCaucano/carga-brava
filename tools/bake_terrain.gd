@@ -1,6 +1,6 @@
 extends SceneTree
-## Solves the height field and writes data/terrain.bin.
-## Usage: godot --headless --path . --script tools/bake_terrain.gd
+## Solves the height field of a region and writes its file in data/.
+## Usage: godot --headless --path . --script tools/bake_terrain.gd -- [region]
 ##
 ## Cells under roads and yards are fixed. The rest is relaxed from coarse to fine (multigrid) towards
 ## the average of its neighbours, with a weak pull to a "base" shape: flat valley, then mountain.
@@ -9,11 +9,17 @@ var net: RoadNetwork
 var t: Terrain
 var road_y: PackedFloat32Array
 var owner_edge: PackedInt32Array
+var tunnels: Array[Dictionary] = []
 
 
 func _initialize() -> void:
 	var start := Time.get_ticks_msec()
+	var args := OS.get_cmdline_user_args()
+	RoadData.use(args[0] if args else RoadData.FIRST)
 	net = RoadNetwork.new()
+	for r in net.roads:
+		if r.tunnel.x >= 0.0:
+			tunnels.append(net.tunnel_axis(r))
 	t = Terrain.new(net)
 	var n := t.nx * t.nz
 	t.heights.resize(n)
@@ -58,7 +64,7 @@ func _pin_roads() -> void:
 		net.near(t.origin.x + (k % t.nx) * c, t.origin.y + (k / t.nx) * c, hit)
 		t.road_dist[k] = sqrt(best[k]) if hit.edge < 0 else hit.dist
 		road_y[k] = net.ys[i] if hit.edge < 0 else hit.road_y
-		if t.road_dist[k] < net.roads[net.owners[i]].half_width + 7.4 and not net.on_bridge(i):
+		if t.road_dist[k] < net.roads[net.owners[i]].half_width + 7.4 and not net.enclosed(i):
 			t.fixed[k] = 1
 			t.heights[k] = road_y[k] - 0.6
 
@@ -89,11 +95,16 @@ func _spread_distance() -> void:
 					t.road_dist[k] = minf(t.road_dist[k], t.road_dist[jz * t.nx + jx] + s[2])
 
 
-func _base_height(x: float, _z: float) -> float:
+func _base_height(x: float, z: float) -> float:
 	var west := -x
+	if RoadData.region != "valle":
+		return RoadData.REGIONS[RoadData.region].base_height(west, z)
 	if west < 170.0:
 		return _pacific_height(west)
-	var h := 1.0 + MathX.ease01((west - 1130.0) / 780.0) * 225.0 + MathX.ease01((west - 2150.0) / 420.0) * 90.0
+	var h := 1.0 + MathX.ease01((west - 1130.0) / 780.0) * 225.0
+	# Behind Sevilla: high mountain to the south, the hills of Quindío to the north and the Central Cordillera at the end.
+	h += MathX.ease01((west - 2150.0) / 420.0) * 90.0 * MathX.ease01((1700.0 - z) / 250.0)
+	h += MathX.ease01((west - 3560.0) / 250.0) * 140.0 - MathX.ease01((west - 3960.0) / 200.0) * 95.0
 	return h + (MathX.ease01((west - 850.0) / 260.0) * 9.0 if west < 1100.0 else 0.0)
 
 
@@ -101,7 +112,7 @@ func _base_height(x: float, _z: float) -> float:
 func _pacific_height(west: float) -> float:
 	var up := MathX.ease01((-230.0 - west) / 420.0) * 128.0
 	var down := MathX.ease01((-960.0 - west) / 420.0) * 128.0
-	return 1.0 + up - down - MathX.ease01((RoadData.COAST + 45.0 - west) / 60.0) * 9.0
+	return 1.0 + up - down - MathX.ease01((RoadData.coast + 45.0 - west) / 60.0) * 9.0
 
 
 func _relax_and_detail() -> void:
@@ -126,7 +137,7 @@ func _relax_and_detail() -> void:
 		for c in w * h:
 			var ix := c % w
 			var iz := c / w
-			base[c] = _base_height(t.origin.x + (ix + 0.5) * f * Terrain.CELL, 0.0)
+			base[c] = _base_height(t.origin.x + (ix + 0.5) * f * Terrain.CELL, t.origin.y + (iz + 0.5) * f * Terrain.CELL)
 			if count[c] > 0:
 				v[c] /= count[c]
 			elif coarse_w > 0:
@@ -166,22 +177,42 @@ func _add_detail(smooth: PackedFloat32Array) -> void:
 		y += hill * MathX.ease01((d - 14.0) / 85.0) * (ridge * 38.0 + _noise(x / 70.0, z / 70.0) * 13.0)
 		y += MathX.ease01((d - 14.0) / 40.0) * _noise(x / 34.0, z / 34.0) * (0.7 + hill * 3.4)
 		var bridge := owner_edge[k] >= 0 and net.on_bridge(owner_edge[k])
+		var under := owner_edge[k] >= 0 and net.in_tunnel(owner_edge[k])
+		y = _over_tunnels(x, z, y)
 		var to_river := absf(x - Terrain.river_x(z))
 		if to_river < 60.0 and (d > 22.0 or bridge):
 			y = lerpf(-6.5, y, MathX.ease01((to_river - 16.0) / 42.0))
 		var lake := Terrain.lake_ratio(x, z)
 		if lake < 2.5:
 			# A bowl for the water, with a rim that slopes down on the outside.
-			var surface: float = RoadData.LAKE.y
+			var surface: float = RoadData.lake.y
 			var rim := surface + 2.2 - maxf(0.0, lake - 1.25) * 125.0
 			y = lerpf(surface - 6.0, maxf(y, rim), MathX.ease01((lake - 0.86) / 0.28))
-		if -x < RoadData.COAST + 40.0 and d > 14.0:
-			y = lerpf(y, -7.0, MathX.ease01((RoadData.COAST + 40.0 + x) / 40.0))
-		if owner_edge[k] >= 0 and not bridge:
+		if -x < RoadData.coast + 40.0 and d > 14.0:
+			y = lerpf(y, -7.0, MathX.ease01((RoadData.coast + 40.0 + x) / 40.0))
+		if bridge and not RoadData.river:
+			y = minf(y, road_y[k] - 18.0 + d * 0.3)     # A gorge under the viaducts.
+		if owner_edge[k] >= 0 and not bridge and not under:
 			# Keep banks and ravines within a believable slope next to the road.
 			var out := maxf(0.0, d - 11.0)
 			y = clampf(y, road_y[k] - 0.6 - out * 1.75, road_y[k] - 0.6 + out * 1.1)
 		t.heights[k] = y
+
+
+## The mountain on top of the tunnels: 13 m above the road at their mouths and much more inside.
+func _over_tunnels(x: float, z: float, y: float) -> float:
+	for axis in tunnels:
+		var dx: float = x - axis.from.x
+		var dz: float = z - axis.from.z
+		var dir: Vector2 = axis.dir
+		var s := dx * dir.x + dz * dir.y
+		var into: float = minf(s, axis.length - s)
+		var aside := absf(dx * dir.y - dz * dir.x)
+		if into < 0.0 or aside > 240.0:
+			continue
+		var top: float = lerpf(axis.from.y, axis.to.y, s / axis.length) + 13.0 + 55.0 * MathX.ease01(into / 110.0)
+		y = maxf(y, lerpf(top, y, MathX.ease01((aside - 40.0) / 200.0)))
+	return y
 
 
 func _hash(ix: float, iz: float) -> float:

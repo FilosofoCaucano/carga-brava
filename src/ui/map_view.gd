@@ -4,9 +4,11 @@ extends Control
 
 signal site_tapped(site: Site)
 
-const DOTS := {"depot": Color(0.9, 0.92, 0.92), "fuel": Color(0.96, 0.72, 0.11), "shop": Color(0.36, 0.77, 0.42)}
+const DOTS := {"depot": Color(0.9, 0.92, 0.92), "fuel": Color(0.96, 0.72, 0.11), "shop": Color(0.36, 0.77, 0.42),
+	"gate": Color(0.36, 0.66, 0.95)}
 
-const TOWN_LABEL := {"Calima": Vector2(56, 4), "Buenaventura": Vector2(58, 92), "Riofrío": Vector2(-6, 32)}
+const TOWN_LABEL := {"Calima": Vector2(56, 4), "Buenaventura": Vector2(58, 92), "Riofrío": Vector2(-6, 32), "Caicedonia": Vector2(0, 34),
+	"Calarcá": Vector2(26, 34), "Cajamarca": Vector2(14, 34), "Santa Rosa": Vector2(86, 0)}
 const WATER := Color(0.2, 0.37, 0.46)
 const MINI_SCALE := 0.42     ## The minimap draws its roads once at this scale; after that they only move and turn.
 
@@ -56,10 +58,10 @@ func setup(net: RoadNetwork, is_mini: bool) -> void:
 		line.append(to_map(net.xs[r.offset + r.count], net.zs[r.offset + r.count]))
 		_roads.append(line)
 		_steep.append(r.max_grade > 0.13)
-	var lake: Dictionary = RoadData.LAKE
-	for i in 32:
+	var lake: Dictionary = RoadData.lake
+	for i in (32 if lake else 0):
 		_lake.append(Vector2(lake.x + cos(TAU * i / 32.0) * lake.rx, -lake.z + sin(TAU * i / 32.0) * lake.rz))
-	for z in range(-150, 2560, 40):
+	for z in (range(-150, 2560, 40) if RoadData.river else []):
 		_river.append(to_map(Terrain.river_x(z), z))
 	var fixed := Transform2D(0.0, Vector2.ONE * MINI_SCALE, 0.0, Vector2.ZERO)
 	_ground.draw.connect(func() -> void: _draw_ground(_ground, fixed if mini else _view(), 13.0 * MINI_SCALE if mini else 4.0))
@@ -80,8 +82,11 @@ func refresh() -> void:
 
 
 func fit() -> void:
-	var area := Rect2(-1660, -2330, 4020, 2140)
-	zoom = minf(size.x / area.size.x, size.y / area.size.y)
+	var area := Rect2(to_map(_net.xs[0], _net.zs[0]), Vector2.ZERO)
+	for i in range(0, _net.xs.size(), 10):
+		area = area.expand(to_map(_net.xs[i], _net.zs[i]))
+	# Room around it for the names.
+	zoom = minf((size.x - 130.0) / area.size.x, (size.y - 110.0) / area.size.y)
 	center = area.get_center()
 	refresh()
 
@@ -98,13 +103,20 @@ func _draw() -> void:
 
 
 func _draw_ground(on: CanvasItem, view: Transform2D, road_w: float) -> void:
-	var sea := Rect2(RoadData.COAST - 4000.0, -5000, 4000, 9000)
-	on.draw_colored_polygon(view * PackedVector2Array([sea.position, sea.position + Vector2(sea.size.x, 0), sea.end,
-		sea.position + Vector2(0, sea.size.y)]), WATER)
-	on.draw_colored_polygon(view * _lake, WATER)
-	on.draw_polyline(view * _river, WATER, (68.0 * MINI_SCALE) if mini else 12.0)
+	if RoadData.coast > -INF:
+		_draw_sea(on, view)
+	if _lake:
+		on.draw_colored_polygon(view * _lake, WATER)
+	if _river:
+		on.draw_polyline(view * _river, WATER, (68.0 * MINI_SCALE) if mini else 12.0)
 	for i in _roads.size():
 		on.draw_polyline(view * _roads[i], Color(0.85, 0.45, 0.25) if _steep[i] else Color(0.5, 0.56, 0.58), road_w, true)
+
+
+func _draw_sea(on: CanvasItem, view: Transform2D) -> void:
+	var sea := Rect2(RoadData.coast - 4000.0, -5000, 4000, 9000)
+	on.draw_colored_polygon(view * PackedVector2Array([sea.position, sea.position + Vector2(sea.size.x, 0), sea.end,
+		sea.position + Vector2(0, sea.size.y)]), WATER)
 
 
 func _draw_route(on: CanvasItem, view: Transform2D, road_w: float) -> void:
@@ -140,13 +152,15 @@ func _draw_marks(on: CanvasItem) -> void:
 
 
 func _names(on: CanvasItem, view: Transform2D) -> void:
-	for town: String in RoadData.TOWNS:
-		var j: Dictionary = _net.junctions[RoadData.TOWNS[town]]
+	for town: String in RoadData.towns:
+		var j: Dictionary = _net.junctions[RoadData.towns[town]]
 		_text(on, view * to_map(j.x, j.z) + TOWN_LABEL.get(town, Vector2(0, -20)), town, 22, UiKit.WHITE)
+	var named := {}
 	for r in _net.roads:
-		if r.title != "" and r.max_grade > 0.05:
+		if r.title != "" and r.max_grade > 0.05 and not named.has(r.title):
+			named[r.title] = true
 			var p := _net.at(r.index, r.length * (0.3 if r.title == "Vía al Mar" else 0.5))
-			_text(on, view * to_map(p.x, p.z) + Vector2(0, 28 if r.title in ["La Vieja", "La Niebla"] else -14), "%s %d %%" % [r.title, roundi(r.max_grade * 100)], 18, UiKit.YELLOW)
+			_text(on, view * to_map(p.x, p.z) + Vector2(0, 28 if r.title in ["La Vieja", "La Niebla", "Alto de La Línea"] else -14), "%s %d %%" % [r.title, roundi(r.max_grade * 100)], 18, UiKit.YELLOW)
 
 
 func _text(on: CanvasItem, at: Vector2, text: String, px: int, color: Color) -> void:

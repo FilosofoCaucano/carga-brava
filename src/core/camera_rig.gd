@@ -20,6 +20,7 @@ var _snap := true
 var _peek := 0.0               ## Keeps the aerial view for a moment while reversing into a dock.
 var _held := Vector3.INF       ## Camera spot while the truck falls or rolls.
 var _orbit_from := 0
+var _under := false            ## The truck is inside a tunnel.
 
 
 func setup(terrain: Terrain) -> void:
@@ -38,6 +39,10 @@ func follow(dt: float, p: TruckPhysics, model: TruckModel) -> void:
 	var at := Vector3(p.x, p.y, p.z)
 	var long := p.spec.articulated
 	var mode := view
+	var under := p.on.edge >= 0 and _terrain.net.in_tunnel(p.on.index)
+	if under != _under:
+		_under = under
+		_snap = _snap or view == View.AERIAL
 	if orbit:
 		model.show_interior(false)
 		_orbit(at, fwd, p.heading, long)
@@ -47,6 +52,8 @@ func follow(dt: float, p: TruckPhysics, model: TruckModel) -> void:
 	_peek = maxf(0.0, _peek - dt)
 	if mode == View.CHASE and _peek > 0.0:
 		mode = View.AERIAL
+	if _under and mode == View.AERIAL:
+		mode = View.CHASE     # From above, only the mountain would be seen.
 	model.show_interior(mode == View.CAB)
 	var fast := maxf(0.0, p.speed)
 	var ending := p.state == TruckPhysics.State.ROLL or p.state == TruckPhysics.State.LOST
@@ -75,7 +82,7 @@ func follow(dt: float, p: TruckPhysics, model: TruckModel) -> void:
 
 func _chase(dt: float, p: TruckPhysics, at: Vector3, fwd: Vector3, fast: float, long: bool, ending: bool) -> void:
 	var back := (23.5 if long else 11.4) + fast * 0.1 + p.accel * 0.3
-	var lift := 8.8 if long else 4.9
+	var lift := 4.7 if _under else (8.8 if long else 4.9)
 	var dir := Vector3(sin(_heading), 0, cos(_heading))
 	var goal := at - dir * back + Vector3(0, lift - sin(p.pitch) * back * (0.5 if p.pitch > 0.0 else 0.85), 0)
 	var falling := ending or p.airborne
@@ -86,7 +93,7 @@ func _chase(dt: float, p: TruckPhysics, at: Vector3, fwd: Vector3, fast: float, 
 	else:
 		_held = Vector3.INF
 	_pos = goal if _snap else _pos.lerp(goal, minf(1.0, dt * 9.0))
-	_pos.y = maxf(_pos.y, _terrain.ground(_pos.x, _pos.z, _hit) + 1.7)
+	_pos = _keep_out_of_the_ground(_pos)
 	var focus := at + Vector3(0, 1.0, 0)
 	if not falling:
 		focus = at + fwd * 7.0 + Vector3(0, 1.9 + sin(p.pitch) * (3.0 if p.pitch > 0.0 else 7.0), 0)
@@ -99,12 +106,24 @@ func _chase(dt: float, p: TruckPhysics, at: Vector3, fwd: Vector3, fast: float, 
 	fov = lerpf(fov, 56.0 + fast * 0.6, minf(1.0, dt * 3.0))
 
 
+## Above the ground or, in a tunnel, between its walls and under its lamps.
+func _keep_out_of_the_ground(at: Vector3) -> Vector3:
+	var floor_y := _terrain.ground(at.x, at.z, _hit)
+	if _hit.edge < 0 or not _terrain.net.in_tunnel(_hit.index):
+		return Vector3(at.x, maxf(at.y, floor_y + 1.7), at.z)
+	var beyond := _hit.d - clampf(_hit.d, -_hit.half_width, _hit.half_width)
+	return Vector3(at.x + cos(_hit.heading) * beyond, clampf(at.y, _hit.road_y + 1.7, _hit.road_y + 6.4),
+		at.z - sin(_hit.heading) * beyond)
+
+
 func _orbit(at: Vector3, fwd: Vector3, heading: float, long: bool) -> void:
 	var a := heading + 2.35 + sin((Time.get_ticks_msec() - _orbit_from) * 22e-5) * 0.35
 	var r := 19.0 if long else 12.5
+	if _under:
+		a = heading + PI - 0.22
 	var mid := at - (fwd * 5.0 if long else Vector3.ZERO)
 	var from := mid + Vector3(sin(a) * r, 6.0 if long else 4.2, cos(a) * r)
-	from.y = maxf(from.y, _terrain.ground(from.x, from.z, _hit) + 1.0)
+	from = _keep_out_of_the_ground(from)
 	look_at_from_position(from, mid + Vector3(0, 1.8, 0), Vector3.UP)
 	fov = 50.0
 	_snap = true

@@ -4,10 +4,9 @@ extends RefCounted
 
 const SAMPLE_STEP := 2.5
 const CELL := 24.0
-const ORIGIN := Vector2(-2560, -110)
-const EXTENT := Vector2(4200, 2620)
-const DOCK_SETBACK := {"depot": 10.0, "fuel": 7.0, "shop": 10.5}   ## Metres from the back of the yard.
+const DOCK_SETBACK := {"depot": 10.0, "fuel": 7.0, "shop": 10.5, "gate": 10.0}   ## Metres from the back of the yard.
 
+var origin := RoadData.origin
 var roads: Array[RoadSegment] = []
 var sites: Array[Site] = []
 var junctions := {}          ## name -> {"x", "y", "z", "out": Array[int]}
@@ -20,7 +19,7 @@ var headings := PackedFloat32Array()
 var grades := PackedFloat32Array()
 var curvatures := PackedFloat32Array()
 var owners := PackedInt32Array()
-var rails := PackedInt32Array()   ## 0 none, 1 / -1 = side that has a guard rail, BOTH = bridge.
+var rails := PackedInt32Array()   ## 0 none, 1 / -1 = side that has a guard rail, BOTH = bridge or tunnel.
 
 const BOTH := 2
 
@@ -30,14 +29,14 @@ var _cells: Array[PackedInt32Array] = []
 
 
 func _init() -> void:
-	for key: String in RoadData.NODES:
-		var n: Array = RoadData.NODES[key]
+	for key: String in RoadData.nodes:
+		var n: Array = RoadData.nodes[key]
 		junctions[key] = {"x": -float(n[0]), "z": float(n[1]), "y": float(n[2]), "out": []}
-	for i in RoadData.EDGES.size():
-		_build_road(i, RoadData.EDGES[i])
+	for i in RoadData.edges.size():
+		_build_road(i, RoadData.edges[i])
 	rails.resize(xs.size())
 	_build_index()
-	for data in RoadData.SITES:
+	for data in RoadData.sites:
 		sites.append(_build_site(data))
 
 
@@ -45,6 +44,25 @@ func on_bridge(i: int) -> bool:
 	var r := roads[owners[i]]
 	var s := (i - r.offset) * r.step
 	return r.bridge.x >= 0.0 and s >= r.bridge.x and s <= r.bridge.y
+
+
+func in_tunnel(i: int) -> bool:
+	var r := roads[owners[i]]
+	var s := (i - r.offset) * r.step
+	return r.tunnel.x >= 0.0 and s >= r.tunnel.x and s <= r.tunnel.y
+
+
+## Bridges and tunnels: there is no ground next to the road.
+func enclosed(i: int) -> bool:
+	return on_bridge(i) or in_tunnel(i)
+
+
+## Straight axis of a tunnel: where it starts and ends, its direction and its length.
+func tunnel_axis(r: RoadSegment) -> Dictionary:
+	var a := at(r.index, r.tunnel.x)
+	var b := at(r.index, r.tunnel.y)
+	var along := Vector2(b.x - a.x, b.z - a.z)
+	return {"from": Vector3(a.x, a.y, a.z), "to": Vector3(b.x, b.y, b.z), "dir": along.normalized(), "length": along.length()}
 
 
 func has_rail(i: int, side: int) -> bool:
@@ -70,6 +88,8 @@ func _build_road(i: int, data: Dictionary) -> void:
 	r.rail_chance = data.get("rail", 0.0)
 	if data.has("bridge"):
 		r.bridge = Vector2(data.bridge[0], data.bridge[1])
+	if data.has("tunnel"):
+		r.tunnel = Vector2(data.tunnel[0], data.tunnel[1])
 	r.half_width = data.get("w", RoadData.LANE_HALF_WIDTH)
 	var from: Dictionary = junctions[r.a]
 	var to: Dictionary = junctions[r.b]
@@ -121,11 +141,11 @@ func _build_road(i: int, data: Dictionary) -> void:
 
 
 func _build_index() -> void:
-	_cols = ceili(EXTENT.x / CELL)
-	_rows = ceili(EXTENT.y / CELL)
+	_cols = ceili(RoadData.extent.x / CELL)
+	_rows = ceili(RoadData.extent.y / CELL)
 	_cells.resize(_cols * _rows)
 	for i in xs.size():
-		var c := int((zs[i] - ORIGIN.y) / CELL) * _cols + int((xs[i] - ORIGIN.x) / CELL)
+		var c := int((zs[i] - origin.y) / CELL) * _cols + int((xs[i] - origin.x) / CELL)
 		_cells[c].append(i)
 
 
@@ -137,6 +157,7 @@ func _build_site(data: Dictionary) -> Site:
 	s.kind = data.kind
 	s.title = data.n
 	s.town = data.get("town", "")
+	s.leads_to = data.get("to", "")
 	s.color = MathX.rgb(data.col)
 	s.edge = data.e
 	s.side = data.s
@@ -156,8 +177,8 @@ func _build_site(data: Dictionary) -> Site:
 
 ## Fills `hit` with the closest road within one or two cells.
 func near(x: float, z: float, hit: RoadHit) -> void:
-	var cx := floori((x - ORIGIN.x) / CELL)
-	var cz := floori((z - ORIGIN.y) / CELL)
+	var cx := floori((x - origin.x) / CELL)
+	var cz := floori((z - origin.y) / CELL)
 	var best := -1
 	var best_d2 := 1e12
 	for row in range(maxi(0, cz - 1), mini(_rows - 1, cz + 1) + 1):

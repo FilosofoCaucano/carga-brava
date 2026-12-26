@@ -22,6 +22,7 @@ const KEYS := [
 var clock := 8.0
 var night := 0.0
 var rain := 0.0
+var sheltered := false        ## Inside a tunnel no drops fall.
 var raining := false
 
 var _sun := DirectionalLight3D.new()
@@ -143,5 +144,5 @@ func paint(focus: Vector3, eye: Vector3) -> void:
 	var shown := MathX.ease01(absf(night - 0.5) * 5.0)     # It shrinks away while the sun gives its place to the moon.
 	_disc.light_angular_distance = lerpf(1.5, 1.0, night) * shown
 	_material.sun_angle_max = 16.0 * shown
-	_drops.emitting = rain > 0.05
+	_drops.emitting = rain > 0.05 and not sheltered
 	_drops.position = eye + Vector3(0, 9, 0)
