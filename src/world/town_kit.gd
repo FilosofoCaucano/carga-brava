@@ -5,9 +5,9 @@ extends RefCounted
 ## Every shape looks at +Z from the origin, which is the middle of its front wall at street level. It is built once and
 ## then copied with MeshBuilder.stamp(), so a street full of houses costs less than drawing them one by one.
 
-enum House { SMALL, WIDE, PORCH, BALCONY, SHOP, INN }
+enum House { SMALL, WIDE, PORCH, BALCONY, SHOP, INN, FLATS }
 
-const WIDTH := {House.SMALL: 8.4, House.WIDE: 11.2, House.PORCH: 11.0, House.BALCONY: 10.4, House.SHOP: 9.2, House.INN: 12.0}
+const WIDTH := {House.SMALL: 8.4, House.WIDE: 11.2, House.PORCH: 11.0, House.BALCONY: 10.4, House.SHOP: 9.2, House.INN: 12.0, House.FLATS: 13.0}
 const DEPTH := 8.0
 const SIGN_Y := {House.SHOP: 3.22, House.INN: 3.42}     ## Where the name of a shop goes.
 
@@ -16,6 +16,7 @@ const PALETTES := [
 	[0xFBF6E8, 0x2A5FA8, 0xE9AE34], [0xFBF6E8, 0x1E7A46, 0xC8452F], [0xF8EFD8, 0xB93A2B, 0x2F7F8C], [0xF9E6B4, 0x0F7F80, 0xD9692B],
 	[0xFBF6E8, 0xD9772B, 0x2A5FA8], [0xE3EEF2, 0x5A4FA0, 0xE9AE34], [0xF8DFD2, 0x8E2F2A, 0x2F8A5B], [0xFBF6E8, 0x7A4A2A, 0x2F8A5B],
 ]
+const FLATS_WALLS := [0xF1EADB, 0xBF7A55, 0xE4D3B4, 0xD9DEDC, 0xA9674A, 0xF3E3C8]     ## Plaster and bare brick.
 const TILES := [0xAE4E30, 0xA0452A, 0xBA5C3C]
 const RIDGE := 0xC56B4A
 const WOOD := 0x6E4326
@@ -116,7 +117,38 @@ static func _house(kind: House, palette: int) -> Piece:
 			for x: float in [-3.9, 0.0, 3.9]:
 				_balcony_door(p, x, 4.1, first, second, rng.randf() < 0.6)
 				_balcony(p, x, 2.5, 4.0, 0.7, second, 0.0, rng)
+		House.FLATS:
+			_flats(p, w, 5 + palette * 3 % 4, MathX.rgb(FLATS_WALLS[palette % FLATS_WALLS.size()]), first, second, rng)
 	return p
+
+
+## Block of flats: a shop below and a row of balconies on every floor. It is cheaper to draw than a colonial house.
+static func _flats(p: Piece, w: float, floors: int, wall: Color, first: Color, second: Color, rng: RandomNumberGenerator) -> void:
+	var storey := 3.0
+	var h := 3.8 + floors * storey
+	var concrete := MathX.rgb(0xCFC9BC)
+	_slab(p.base, 0.0, -1.0, w, h + 1.0, -DEPTH, 0.0, wall)
+	p.base.box(Transform3D(), Vector3(0, 0.0, -DEPTH / 2.0), Vector3(w + 0.08, 1.4, DEPTH + 0.08), concrete.darkened(0.25))
+	_slab(p.base, 0.0, h, w + 0.3, 0.7, -DEPTH - 0.15, 0.15, concrete)
+	_slab(p.base, -w * 0.22, h + 0.7, 3.2, 2.2, -DEPTH + 1.0, -2.6, wall.darkened(0.08))     # Stairs and water tank.
+	p.base.prism(Transform3D(), Vector3(w * 0.24, h + 0.7, -DEPTH * 0.6), 1.7, 1.1, 1.1, 8, MathX.rgb(0x2B6CB0))
+	for x: float in [-3.9, 0.0]:
+		_counter(p, x, 2.9, 2.4, first, rng)
+	_door(p, 4.2, 1.7, 2.5, first, second)
+	_awning(p, -1.95, 7.4, 2.95, second)
+	for i in floors:
+		var y := 3.8 + i * storey
+		_slab(p.base, 0.0, y, w + 0.12, 0.22, -DEPTH - 0.06, 0.06, concrete)
+		for x: float in [-4.6, -1.55, 1.55, 4.6]:
+			_pane(p, x, y + 0.75, 1.9, 1.65, 0.04, rng.randf() < 0.45)
+		for x: float in [-3.1, 3.1]:
+			_slab(p.base, x, y + 0.02, 4.9, 0.16, 0.0, 0.95, concrete)
+			_slab(p.base, x, y + 0.18, 4.9, 0.72, 0.85, 0.95, first if i % 2 == 0 else second)
+		for side: float in [-1.0, 1.0]:
+			var face := MeshBuilder.new()
+			for x: float in [-2.1, 2.1]:
+				_front(face, x, y + 0.8, 1.3, 1.5, w / 2.0 + 0.04, GLASS)
+			p.base.stamp(face, Transform3D(Basis(Vector3.UP, side * PI / 2.0), Vector3(0, 0, -DEPTH / 2.0)))
 
 
 ## Walls that go down into the ground, so a sloping street shows no gap, and a coloured skirting.
@@ -528,6 +560,50 @@ static func statue() -> Piece:
 	p.base.box(id, Vector3(0, 2.3, 0), Vector3(1.7, 0.22, 1.7), MathX.rgb(0xE6DCC4))
 	_person(p.base, Transform3D(Basis().scaled(Vector3.ONE * 1.5), Vector3(0, 2.4, 0)), [bronze, bronze, bronze, bronze.lightened(0.1)])
 	p.base.prism(Transform3D(), Vector3(0, 3.5, 0.62), 0.6, 0.38, 0.5, 8, bronze.darkened(0.15))
+	return p
+
+
+## The big bronze cat that sits by the river of Cali.
+static func cat() -> Piece:
+	var p := Piece.new()
+	var id := Transform3D()
+	var bronze := MathX.rgb(0x6B6455)
+	p.base.prism(id, Vector3(0, 0.1, 0), 0.5, 3.0, 3.0, 10, MathX.rgb(STONE[1]))
+	for x: float in [-0.5, 0.5]:
+		for z: float in [-0.95, 0.95]:
+			p.base.limb(Vector3(x, 0.55, z * 1.15), Vector3(x * 0.8, 2.0, z), 0.2, 0.3, 5, bronze)
+	p.base.blob(Vector3(0, 2.35, 0), Vector3(0.85, 0.8, 1.65), bronze, 1)
+	p.base.blob(Vector3(0, 3.25, 1.5), Vector3(0.78, 0.7, 0.7), bronze, 2)
+	for x: float in [-0.4, 0.4]:
+		p.base.limb(Vector3(x, 3.7, 1.45), Vector3(x * 1.15, 4.3, 1.4), 0.24, 0.02, 4, bronze)
+		p.detail.prism(Transform3D(Basis(Vector3.RIGHT, PI / 2.0), Vector3(x * 0.8, 3.4, 2.08)), Vector3.ZERO, 0.1, 0.13, 0.1, 6, MathX.rgb(0xE9C64A))
+	for x: float in [-1.0, 1.0]:
+		for y: float in [0.0, 0.12]:
+			p.detail.limb(Vector3(x * 0.2, 3.12 + y, 2.12), Vector3(x * 0.95, 3.05 + y * 2.5, 2.3), 0.02, 0.01, 3, bronze.lightened(0.3))
+	var tail := [Vector3(0, 2.6, -1.4), Vector3(0, 3.4, -2.2), Vector3(0.1, 4.4, -2.2), Vector3(0.3, 5.0, -1.7)]
+	for i in 3:
+		p.base.limb(tail[i], tail[i + 1], 0.2 - i * 0.03, 0.17 - i * 0.03, 5, bronze)
+	return p
+
+
+## Cristo Rey on its pedestal, with open arms. The map makes it bigger than the real one, so it is seen from the streets.
+static func christ() -> Piece:
+	var p := Piece.new()
+	var id := Transform3D()
+	var white := MathX.rgb(0xF3EFE4)
+	var fold := white.darkened(0.1)
+	p.base.prism(id, Vector3(0, -6.0, 0), 6.6, 9.0, 9.0, 12, MathX.rgb(STONE[1]))
+	p.base.box(id, Vector3(0, 3.0, 0), Vector3(6.4, 5.4, 6.4), MathX.rgb(0xD8CFB8), Vector2(0.86, 0.86))
+	p.base.prism(id, Vector3(0, 5.6, 0), 9.0, 2.5, 1.9, 8, white)
+	p.base.prism(id, Vector3(0, 14.6, 0), 5.0, 1.95, 2.2, 8, white)
+	p.base.prism(id, Vector3(0, 19.6, 0), 1.3, 2.2, 0.7, 8, white)
+	p.base.blob(Vector3(0, 22.2, 0.1), Vector3(1.1, 1.45, 1.15), white, 3)
+	p.base.blob(Vector3(0, 21.9, -0.35), Vector3(1.25, 1.75, 1.0), fold, 5)
+	for side: float in [-1.0, 1.0]:
+		p.base.limb(Vector3(side * 1.4, 19.3, 0), Vector3(side * 8.4, 18.6, 0.5), 1.05, 0.75, 6, white)
+		p.base.blob(Vector3(side * 9.0, 18.6, 0.5), Vector3(0.8, 0.45, 0.6), white, 2)
+		p.base.tri(Vector3(side * 1.8, 18.6, 0), Vector3(side * 8.2, 18.2, 0.5), Vector3(side * 4.6, 14.2, 0.1), fold)
+		p.base.tri(Vector3(side * 8.2, 18.2, 0.5), Vector3(side * 1.8, 18.6, 0), Vector3(side * 4.6, 14.2, 0.1), fold)
 	return p
 
 

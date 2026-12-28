@@ -1,5 +1,5 @@
 extends TestCase
-## Goes through the toll gate to the second region and comes back, with the real scene changing underneath.
+## Goes through the toll gates to the other regions and comes back, with the real scene changing underneath.
 
 var _tree := Engine.get_main_loop() as SceneTree
 
@@ -50,6 +50,22 @@ func run_async() -> void:
 	game.cross(gate)
 	game = await _ready_game(game.get_instance_id())
 	check(game != null and game.region == "valle" and game.save.money == 600, "coming back is free")
+	if game == null:
+		return
+	gate = game.world.net.site("betania")
+	game.play()
+	game._park_at(gate)
+	game.cross(gate)
+	await _tree.process_frame
+	_press_first(game)
+	check(game.save.money == 400 and "sur" in game.save.open, "the toll of Betania is paid")
+	game = await _ready_game(game.get_instance_id())
+	check(game != null and game.region == "sur" and game.offers.size() == 5, "Cali opens, and there is work there")
+	if game == null:
+		return
+	game.cross(game.world.net.site("betania"))
+	game = await _ready_game(game.get_instance_id())
+	check(game != null and game.region == "valle" and game.save.money == 400, "and it is free to come back from there")
 	if game == null:
 		return
 	for _i in 3000:

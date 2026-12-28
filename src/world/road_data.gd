@@ -7,7 +7,7 @@ extends RefCounted
 ## map reads north-up when drawn with (-x, -z).
 ##
 ## Edges
-## a/b: end junctions · p: control points · g: grade profile · town: urban street · dirt: unpaved
+## a/b: end junctions · p: control points · g: grade profile · town: urban street · city: with blocks of flats · dirt: unpaved
 ## bridge: stretch without ground below, in metres · w: half width · no_cars: traffic never uses it · rail: chance of having a guard rail
 ## tunnel: stretch under the mountain, in metres. It has to be straight.
 ##
@@ -22,7 +22,8 @@ const LANE_HALF_WIDTH := 4.6
 const PAD_WIDTH := 44.0
 const PAD_DEPTH := 40.0
 const FIRST := "valle"
-const REGIONS := {"valle": preload("res://src/world/maps/valle.gd"), "eje": preload("res://src/world/maps/eje.gd")}
+const REGIONS := {"valle": preload("res://src/world/maps/valle.gd"), "eje": preload("res://src/world/maps/eje.gd"),
+	"sur": preload("res://src/world/maps/sur.gd")}
 
 static var region := FIRST
 static var nodes: Dictionary = MapValle.NODES
@@ -30,6 +31,7 @@ static var towns: Dictionary = MapValle.TOWNS
 static var edges: Array[Dictionary] = MapValle.EDGES
 static var sites: Array[Dictionary] = MapValle.SITES
 static var squares: Array[Dictionary] = MapValle.SQUARES
+static var landmarks: Array[Dictionary] = MapValle.LANDMARKS   ## What stands on a hill, far from the roads.
 static var lake: Dictionary = MapValle.LAKE       ## Empty when the region has none.
 static var coast: float = MapValle.COAST          ## Everything west of here is sea; -INF when it is far away.
 static var origin: Vector2 = MapValle.ORIGIN
@@ -37,6 +39,7 @@ static var extent: Vector2 = MapValle.EXTENT
 static var terrain: String = MapValle.TERRAIN
 static var home: String = MapValle.HOME
 static var pay: float = MapValle.PAY
+static var mist: float = MapValle.MIST            ## Height where the cloud forest starts.
 static var river: bool = MapValle.RIVER           ## The Cauca crosses the map.
 
 
@@ -49,6 +52,7 @@ static func use(id: String) -> String:
 	edges = map.EDGES
 	sites = map.SITES
 	squares = map.SQUARES
+	landmarks = map.LANDMARKS
 	lake = map.LAKE
 	coast = map.COAST
 	origin = map.ORIGIN
@@ -56,5 +60,6 @@ static func use(id: String) -> String:
 	terrain = map.TERRAIN
 	home = map.HOME
 	pay = map.PAY
+	mist = map.MIST
 	river = map.RIVER
 	return region

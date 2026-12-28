@@ -4,6 +4,12 @@ extends RefCounted
 ## Winding does not matter to callers: materials are double sided only where needed, and boxes and
 ## quads are emitted facing outwards.
 
+const ICO: Array[Vector3] = [Vector3(-1, 1.618, 0), Vector3(1, 1.618, 0), Vector3(-1, -1.618, 0), Vector3(1, -1.618, 0),
+	Vector3(0, -1, 1.618), Vector3(0, 1, 1.618), Vector3(0, -1, -1.618), Vector3(0, 1, -1.618),
+	Vector3(1.618, 0, -1), Vector3(1.618, 0, 1), Vector3(-1.618, 0, -1), Vector3(-1.618, 0, 1)]
+const ICO_FACES: Array[int] = [0, 11, 5, 0, 5, 1, 0, 1, 7, 0, 7, 10, 0, 10, 11, 1, 5, 9, 5, 11, 4, 11, 10, 2, 10, 7, 6, 7, 1, 8,
+	3, 9, 4, 3, 4, 2, 3, 2, 6, 3, 6, 8, 3, 8, 9, 4, 9, 5, 2, 4, 11, 6, 2, 10, 8, 6, 7, 9, 8, 1]
+
 var _v := PackedVector3Array()
 var _n := PackedVector3Array()
 var _c := PackedColorArray()
@@ -64,6 +70,70 @@ func prism(t: Transform3D, base: Vector3, height: float, r0: float, r1: float, s
 		quad(a0, a1, b1, b0, color.darkened(0.06 * (i % 2)))
 		if r1 > 0.01:
 			tri(t * (base + Vector3(0, height, 0)), b1, a1, color)
+
+
+## Triangle of a plant. Whatever the order of its corners it faces `out`, and it takes light from above, so nothing is black.
+func leaf(a: Vector3, b: Vector3, c: Vector3, out: Vector3, color: Color) -> void:
+	var n := (c - a).cross(b - a).normalized()
+	if n.dot(out) < 0.0:
+		n = -n
+		var swap := b
+		b = c
+		c = swap
+	_v.append(a)
+	_v.append(b)
+	_v.append(c)
+	n = (n + Vector3(0, 1.1, 0)).normalized()
+	for _i in 3:
+		_n.append(n)
+		_c.append(color)
+
+
+## Mass of leaves: twenty uneven facets, darker below and lighter on top.
+func blob(center: Vector3, size: Vector3, color: Color, seed_value: int) -> void:
+	var points := PackedVector3Array()
+	var turn := Basis(Vector3.UP, seed_value * 1.3) * Basis(Vector3.RIGHT, 0.35)
+	for i in ICO.size():
+		var wave := 1.0 + 0.13 * sin(i * 2.4 + seed_value * 1.7)
+		points.append(turn * ICO[i].normalized() * wave)
+	for i in range(0, ICO_FACES.size(), 3):
+		var a := points[ICO_FACES[i]]
+		var b := points[ICO_FACES[i + 1]]
+		var c := points[ICO_FACES[i + 2]]
+		var out := a + b + c
+		var up := out.y / 3.0
+		var shade := color.darkened(-up * 0.3) if up < 0.0 else color.lightened(up * 0.14)
+		leaf(center + a * size, center + b * size, center + c * size, out / size, shade)
+
+
+## Trunk or branch: a thin cone between two points, without lids.
+func limb(from: Vector3, to: Vector3, r0: float, r1: float, sides: int, color: Color) -> void:
+	var axis := (to - from).normalized()
+	var u := axis.cross(Vector3.RIGHT if absf(axis.x) < 0.8 else Vector3.BACK).normalized()
+	var v := axis.cross(u)
+	for i in sides:
+		var a := TAU * i / sides
+		var b := TAU * (i + 1) / sides
+		var da := u * cos(a) + v * sin(a)
+		var db := u * cos(b) + v * sin(b)
+		var shade := color.darkened(0.08 * (i % 2))
+		leaf(from + da * r0, to + da * r1, to + db * r1, da + db, shade)
+		leaf(from + da * r0, to + db * r1, from + db * r0, da + db, shade)
+
+
+## Long leaf that rises from `root` and droops. `lift` is how much it rises; it is seen from both sides.
+func frond(root: Vector3, angle: float, lift: float, length: float, width: float, color: Color) -> void:
+	var out := Vector3(cos(angle), 0, sin(angle))
+	var side := Vector3(-out.z, 0, out.x) * width
+	var mid := root + out * length * 0.5 + Vector3(0, lift, 0)
+	var tip := root + out * length + Vector3(0, lift - length * 0.42, 0)
+	for s: float in [-1.0, 1.0]:
+		var edge := mid + side * s - Vector3(0, width * 0.45, 0)
+		var shade := color if s > 0.0 else color.darkened(0.1)
+		leaf(root, mid, edge, Vector3.UP, shade)
+		leaf(mid, tip, edge, Vector3.UP, shade)
+		leaf(root, mid, edge, Vector3.DOWN, shade.darkened(0.22))
+		leaf(mid, tip, edge, Vector3.DOWN, shade.darkened(0.22))
 
 
 ## Wheel: a prism along X with a lighter hub.

@@ -117,7 +117,7 @@ func _street(r: RoadSegment) -> void:
 		var palette := -1
 		var first := lots.size()
 		while s < r.length - 15.0:
-			var kind := _pick_house()
+			var kind := TownKit.House.FLATS if r.city and _rng.randf() < 0.5 else _pick_house()
 			var width: float = TownKit.STILT_WIDTH if port else TownKit.WIDTH[kind]
 			var middle := s + width / 2.0
 			var center := net.at(r.index, middle, side * (r.half_width + FRONT + TownKit.DEPTH / 2.0))
@@ -286,6 +286,7 @@ func _garden(piece: TownKit.Piece, data: Dictionary, t: Transform3D) -> void:
 	match data.mark:
 		"fountain": piece.stamp(TownKit.fountain(), World.frame(0, 0, heart, 0))
 		"bandstand": piece.stamp(TownKit.bandstand(), World.frame(0, 0, heart, 0))
+		"cat": piece.stamp(TownKit.cat(), World.frame(0, 0, heart, 0))
 		"statue": piece.stamp(TownKit.statue(), World.frame(0, 0, heart, 0))
 		"lighthouse": piece.stamp(TownKit.lighthouse(), World.frame(0, 0, -d + 6.0, 0))
 	var trees: Array[Transform3D] = []
@@ -324,7 +325,7 @@ func _garden(piece: TownKit.Piece, data: Dictionary, t: Transform3D) -> void:
 		if rng.randf() < 0.5:
 			TownKit.person(piece.detail, World.frame(x + sin(turn) * 0.95, ground, z + cos(turn) * 0.95, turn + PI), rng)
 	if trees:
-		_world.plant(_world.palm() if data.get("palms", false) else _world.bush_tree(), trees, SIGHT, true)
+		_world.plant_trees("palm" if data.get("palms", false) else "mango", trees, SIGHT)
 
 
 # --- Farms ------------------------------------------------------------------------------------------

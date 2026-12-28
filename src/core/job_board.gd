@@ -24,6 +24,15 @@ const CARGO := {
 	"roasted": {"from": "tostado", "max": 16.0, "body": "box", "fragile": true},
 	"tools": {"from": "herrajes", "max": 34.0, "body": "flatbed"},
 	"potato": {"from": "papa", "max": 34.0, "body": "stakes"},
+	"speakers": {"from": "sonido", "max": 10.0, "body": "box", "fragile": true},
+	"medicine": {"from": "medicinas", "max": 10.0, "body": "box", "urgent": true},
+	"cement": {"from": "cemento", "max": 34.0, "body": "flatbed"},
+	"paper": {"from": "papel", "max": 34.0, "body": "container"},
+	"plants": {"from": "vivero", "max": 8.0, "body": "stakes", "fragile": true},
+	"corn": {"from": "maiz", "max": 34.0, "body": "stakes"},
+	"sweets": {"from": "manjar", "max": 12.0, "body": "box", "fragile": true},
+	"rice": {"from": "arroz", "max": 34.0, "body": "stakes"},
+	"fruit": {"from": "cholado", "max": 12.0, "body": "stakes", "urgent": true},
 }
 const NEARBY := 3        ## Offers from the closest yards...
 const FAR_AWAY := 2      ## ...and some from anywhere, so there is always a long trip.
