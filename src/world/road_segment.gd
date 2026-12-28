@@ -7,6 +7,7 @@ var a := ""
 var b := ""
 var title := ""
 var town := false
+var city := false     ## Its streets also have blocks of flats.
 var dirt := false
 var no_cars := false
 var bridge := Vector2(-1, -1)   ## From and to, in metres; x < 0 when it has no bridge.

@@ -131,12 +131,14 @@ cargo_fish,Pescado,Fish,Peixe
 gate,Paso a otra región,Way to another region,Passagem para outra região
 region_valle,Valle y Quindío,Valle and Quindío,Valle e Quindío
 region_eje,Risaralda y Caldas,Risaralda and Caldas,Risaralda e Caldas
+region_sur,Cali y sur del Valle,Cali and southern Valle,Cali e sul do Valle
 zone_1,zona verde,green zone,zona verde
 zone_2,zona amarilla,yellow zone,zona amarela
 zone_3,zona roja,red zone,zona vermelha
 cross_to,Pasar a,Cross to,Passar para
 gate_busy,Entrega o deja el viaje antes de cambiar de región.,Deliver or drop the trip before changing regions.,Entregue ou largue a viagem antes de mudar de região.
-gate_tip,"Subidas más largas y fletes mejor pagos. Pide %d entregas (llevas %d) y un peaje de %s, que se paga una sola vez.","Longer climbs and better pay. It asks for %d deliveries (you have %d) and a toll of %s, paid only once.","Subidas mais longas e fretes mais bem pagos. Pede %d entregas (você tem %d) e um pedágio de %s, pago uma vez só."
+gate_tip_eje,"Subidas más largas y fletes mejor pagos. Pide %d entregas (llevas %d) y un peaje de %s, que se paga una sola vez.","Longer climbs and better pay. It asks for %d deliveries (you have %d) and a toll of %s, paid only once.","Subidas mais longas e fretes mais bem pagos. Pede %d entregas (você tem %d) e um pedágio de %s, pago uma vez só."
+gate_tip_sur,"Cali y su gente: edificios, semáforo, rectas largas y la subida al Kilómetro 18. Pide %d entregas (llevas %d) y un peaje de %s, que se paga una sola vez.","Cali and its people: tall buildings, traffic lights, long straights and the climb to Kilómetro 18. It asks for %d deliveries (you have %d) and a toll of %s, paid only once.","Cali e sua gente: prédios, semáforo, retas longas e a subida ao Kilómetro 18. Pede %d entregas (você tem %d) e um pedágio de %s, pago uma vez só."
 pay_toll,Pagar el peaje,Pay the toll,Pagar o pedágio
 level_1,Fácil de manejar,Easy to drive,Fácil de dirigir
 level_2,Exigente,Demanding,Exigente
@@ -152,3 +154,12 @@ cargo_panela,Panela,Panela,Rapadura
 cargo_roasted,Café tostado,Roasted coffee,Café torrado
 cargo_tools,Herramientas,Tools,Ferramentas
 cargo_potato,Papa,Potatoes,Batata
+cargo_speakers,Equipos de sonido,Sound systems,Aparelhos de som
+cargo_medicine,Medicinas,Medicine,Remédios
+cargo_cement,Cemento,Cement,Cimento
+cargo_paper,Papel,Paper,Papel
+cargo_plants,Plantas,Plants,Plantas
+cargo_corn,Maíz,Corn,Milho
+cargo_sweets,Manjar blanco,Milk caramel,Doce de leite
+cargo_rice,Arroz,Rice,Arroz
+cargo_fruit,Frutas para cholado,Fruit for cholados,Frutas para cholado

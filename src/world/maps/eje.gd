@@ -14,6 +14,7 @@ const PAY := 1.4
 const RIVER := false
 const LAKE := {}
 const COAST := -INF
+const MIST := 300.0
 
 const NODES := {
 	"G": [700, 150, 172],
@@ -79,6 +80,8 @@ const SITES: Array[Dictionary] = [
 	{"id": "t5", "kind": "shop", "n": "Taller Matecaña", "e": 3, "f": 0.5, "s": 1, "col": 0xE09F1E},
 	{"id": "t6", "kind": "shop", "n": "Taller Las Araucarias", "e": 8, "f": 0.72, "s": 1, "col": 0xE09F1E},
 ]
+
+const LANDMARKS: Array[Dictionary] = []
 
 const SQUARES: Array[Dictionary] = [
 	{"town": "Pereira", "e": 2, "at": 100.0, "s": 1, "w": 38.0, "d": 32.0, "deep": 4.0, "church": 19.0, "towers": 1, "trim": 0xD9A441, "dome": 0x7A3B2E,

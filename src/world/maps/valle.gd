@@ -12,6 +12,7 @@ const TRIPS := 0              ## Deliveries it asks for before opening its gate.
 const TOLL := 0               ## Paid once, in thousands of pesos.
 const PAY := 1.0              ## Hard regions pay more.
 const RIVER := true
+const MIST := INF             ## This map chooses its countryside by itself: see World.region().
 
 const NODES := {
 	"T0": [600, 900, 2], "T1": [560, 610, 2], "T2": [850, 880, 4], "T3": [640, 1190, 2],
@@ -156,7 +157,10 @@ const SITES: Array[Dictionary] = [
 	{"id": "b5", "kind": "fuel", "n": "Bomba La Herradura", "e": 44, "f": 0.45, "s": 1, "col": 0xD8341A},
 	{"id": "t4", "kind": "shop", "n": "Taller El Cuyabro", "e": 38, "f": 0.72, "s": -1, "col": 0xE09F1E},
 	{"id": "peaje", "kind": "gate", "n": "Peaje Filandia", "e": 43, "f": 0.8, "s": -1, "col": 0x1F6FB5, "to": "eje"},
+	{"id": "betania", "kind": "gate", "n": "Peaje Betania", "e": 6, "f": 0.2, "s": 1, "col": 0x1F6FB5, "to": "sur"},
 ]
+
+const LANDMARKS: Array[Dictionary] = []
 
 const SQUARES: Array[Dictionary] = [
 	{"town": "Tuluá", "e": 1, "at": 45.0, "s": 1, "w": 34.0, "d": 30.0, "church": 18.0, "towers": 2, "trim": 0xE9AE34, "dome": 0x2A5FA8,

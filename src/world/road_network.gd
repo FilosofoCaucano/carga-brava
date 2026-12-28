@@ -83,6 +83,7 @@ func _build_road(i: int, data: Dictionary) -> void:
 	r.b = data.b
 	r.title = data.get("n", "")
 	r.town = data.get("town", false)
+	r.city = data.get("city", false)
 	r.dirt = data.get("dirt", false)
 	r.no_cars = data.get("no_cars", false)
 	r.rail_chance = data.get("rail", 0.0)

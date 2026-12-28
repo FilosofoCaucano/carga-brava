@@ -711,7 +711,7 @@ func cross(gate: Site) -> void:
 			_travel(gate)]
 		var allowed: bool = save.delivered >= map.TRIPS and save.money >= map.TOLL
 		screens.show_dialog("%s, %s" % [tr("region_" + gate.leads_to), tr("zone_%d" % map.LEVEL)],
-			tr("gate_tip") % [map.TRIPS, save.delivered, SaveGame.pesos(map.TOLL)], [], [pay, stay] if allowed else [stay])
+			tr("gate_tip_" + gate.leads_to) % [map.TRIPS, save.delivered, SaveGame.pesos(map.TOLL)], [], [pay, stay] if allowed else [stay])
 
 
 ## The other region is another map: the scene starts again with it, and this one leaves the memory.

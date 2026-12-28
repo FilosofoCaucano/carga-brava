@@ -32,17 +32,22 @@ Game une todo, guarda la partida y aplica las reglas.
 ```bash
 godot --headless --path . --script tools/bake_terrain.gd            # valle
 godot --headless --path . --script tools/bake_terrain.gd -- eje
+godot --headless --path . --script tools/bake_terrain.gd -- sur
 ```
 
 **Mundo por código.** Casas, árboles, cultivos y vías salen de una semilla fija. El repositorio no lleva modelos 3D y el APK pesa unos 30 MB, casi todo del motor.
 
-**Pueblos por copia.** `TownKit` tiene las formas: seis tipos de casa con ocho combinaciones de color, la casa de palafito, las iglesias, el faro y lo que va en una plaza. Cada una se arma una sola vez y `MeshBuilder.stamp()` la copia, así que un pueblo entero toma centésimas de segundo. `Towns` decide dónde va cada cosa y las junta por cuadra en pocas mallas: lo que se ve de lejos, lo que solo se ve de cerca (barrotes, flores, gente) y lo que se enciende de noche. Las plazas están en `SQUARES`, en el mapa de cada región.
+**Árboles.** `Plants` arma cada especie dos veces: la de verdad, con ramas y varias masas de hojas (`MeshBuilder.blob()`), y una liviana que la reemplaza a más de 200 m y no hace sombra. Así los árboles tienen copa redonda sin que la escena pese más. Las hojas reciben la luz un poco desde arriba para que nada quede negro a contraluz.
+
+**Pueblos por copia.** `TownKit` tiene las formas: seis tipos de casa y un edificio con ocho combinaciones de color, la casa de palafito, las iglesias, el faro y lo que va en una plaza. Cada una se arma una sola vez y `MeshBuilder.stamp()` la copia, así que un pueblo entero toma centésimas de segundo. `Towns` decide dónde va cada cosa y las junta por cuadra en pocas mallas: lo que se ve de lejos, lo que solo se ve de cerca (barrotes, flores, gente) y lo que se enciende de noche. Las plazas están en `SQUARES`, en el mapa de cada región. Los edificios solo salen en las vías con `city`.
 
 **Lo que se ve lejos.** A más de 420 m de cualquier vía el terreno se dibuja con triángulos grandes, que siguen el borde del terreno fino para no dejar rendijas. En este renderizador la luz del sol se suma después de la niebla; por eso `DaySky` le quita un poco de color a la niebla, y así las montañas lejanas no quedan más claras que el cielo.
 
 **El Pacífico se agregó al final de las listas.** Las 24 vías del prototipo conservan su número y su forma, así que las medidas grabadas siguen sirviendo. `World.region()` decide qué crece en cada lugar: caña, viñedo, niebla, piña o costa.
 
 **Regiones.** Cada una es un archivo en `src/world/maps`, con sus vías, sitios, plazas y reglas: nivel, entregas que pide, peaje y cuánto paga. `RoadData.use()` escoge el mapa antes de armar el mundo, y al pasar un peaje la escena empieza de nuevo con el otro. Para agregar una región: crear el archivo, sumarla a `RoadData.REGIONS`, hornear su terreno, ponerle un sitio `gate` a cada lado y darle nombre en `data/strings.csv`. `tests/test_regions.gd` revisa que quede bien hecha.
+
+**Monumentos.** Lo que va en `LANDMARKS` se ve desde lejos, encima de un cerro. `bake_terrain.gd` aplana la cima a la altura que diga el mapa.
 
 **Túneles.** Una vía con `tunnel` tampoco aplana el terreno: `bake_terrain.gd` le levanta la montaña encima y `Terrain.holes` deja sin dibujar las celdas que cruza. El tubo tiene luz propia, sin sol. Ahí adentro la cámara no se sale de las paredes y no llueve.
 

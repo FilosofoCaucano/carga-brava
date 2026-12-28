@@ -68,7 +68,7 @@ func build(eye: Vector2) -> void:
 	for s in net.sites:
 		steps.append(_yard.bind(s))
 	steps.append_array(towns.steps())
-	steps.append_array([_road_signs, _traffic_lights, _trees, _far_mountains])
+	steps.append_array([_road_signs, _traffic_lights, _landmarks, _trees, _far_mountains])
 	var pieces: Array[Dictionary] = []
 	for r in net.roads:
 		for start in range(0, r.count, ROAD_PIECE):
@@ -132,7 +132,7 @@ static func frame(x: float, y: float, z: float, heading: float) -> Transform3D:
 ## Which countryside grows here: "valley", "vines", "mist", "pines" or "coast".
 static func region(x: float, y: float) -> String:
 	if RoadData.region != "valle":
-		return "mist" if y > 300.0 else "valley"
+		return "mist" if y > RoadData.mist else "valley"
 	if x < -170.0:
 		return "valley"
 	if x < 210.0 and y < 14.0:
@@ -833,6 +833,17 @@ func _traffic_lights() -> void:
 			_signal_heads.append(head)
 		obstacles.add_circle(p.x, p.z, 0.2)
 	_add(b, 400.0)
+
+
+func _landmarks() -> void:
+	for mark in RoadData.landmarks:
+		var x: float = -mark.at.x
+		var z: float = mark.at.y
+		var b := MeshBuilder.new()
+		b.stamp(TownKit.christ().base, frame(x, terrain.height(x, z) + 0.5, z, mark.turn).scaled_local(Vector3.ONE * mark.size))
+		_add(b, 1500.0)
+		obstacles.add_circle(x, z, 9.0)
+		plots.take(x, z, 14.0)
 
 
 ## `axis` has right of way; phase 2 = green, 1 = amber, 0 = everyone waits.

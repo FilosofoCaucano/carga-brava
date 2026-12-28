@@ -4,6 +4,8 @@ extends TestCase
 const TRIPS := {
 	"valle": [["mula", "cafe", "platano"], ["mula", "flores", "arracacha"], ["troque", "arracacha", "guadua"], ["turbo", "citricos", "flores"]],
 	"eje": [["mula", "ropa", "papa"], ["mula", "herrajes", "panela"], ["troque", "tostado", "chorizo"], ["turbo", "peaje", "herrajes"]],
+	"sur": [["mula", "papel", "maiz"], ["mula", "cemento", "manjar"], ["troque", "sonido", "vivero"], ["troque", "cholado", "betania"],
+		["turbo", "vivero", "arroz"]],
 }
 
 var net: RoadNetwork
@@ -61,6 +63,9 @@ func test_the_hard_roads() -> void:
 	_load("eje")
 	why = _send("turbo", "peaje", "herrajes", "short")
 	check(why == "", "through Los Termales: " + why)
+	_load("sur")
+	why = _send("turbo", "vivero", "cholado", "short")
+	check(why == "", "down to Pance: " + why)
 	RoadData.use(RoadData.FIRST)
 
 

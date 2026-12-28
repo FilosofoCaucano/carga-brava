@@ -35,6 +35,15 @@ const SHOTS := {
 	"manizales": {"region": "eje", "truck": "troque", "road": 12, "at": 0.9, "clock": 7.5, "gas": 1.0},
 	"manizales_square": {"region": "eje", "truck": "turbo", "road": 13, "at": 0.15, "clock": 10.0},
 	"termales": {"region": "eje", "truck": "turbo", "road": 16, "at": 0.5, "clock": 15.0, "gas": 1.0},
+	"sur_map": {"region": "sur", "truck": "turbo", "yard": "betania", "clock": 9.0, "screen": "map"},
+	"cali": {"region": "sur", "truck": "troque", "road": 0, "at": 0.25, "clock": 9.0},
+	"cali_square": {"region": "sur", "truck": "turbo", "road": 1, "at": 0.42, "clock": 9.0, "cam": [-9.0, 8.0, 0.0], "look": [14.0, 1.4, 0.0], "fov": 64.0},
+	"cali_night": {"region": "sur", "truck": "turbo", "road": 2, "at": 0.3, "clock": 19.3},
+	"cristo": {"region": "sur", "truck": "troque", "road": 25, "at": 0.06, "clock": 8.5, "gas": 1.0, "cam": [5.0, 3.4, -13.0], "look": [-14.0, 11.0, 30.0], "fov": 62.0},
+	"recta": {"region": "sur", "truck": "mula", "road": 12, "at": 0.06, "clock": 16.5, "gas": 1.0, "job": "maiz"},
+	"km18": {"region": "sur", "truck": "troque", "road": 25, "at": 0.55, "clock": 7.5, "gas": 1.0, "job": "vivero"},
+	"palmira": {"region": "sur", "truck": "turbo", "road": 14, "at": 0.3, "clock": 10.0},
+	"buga": {"region": "sur", "truck": "turbo", "road": 19, "at": 0.3, "clock": 15.0},
 	"map": {"truck": "turbo", "road": 3, "at": 0.45, "clock": 9.0, "screen": "map", "job": "cafe"},
 	"shop": {"truck": "turbo", "yard": "t1", "clock": 9.0, "screen": "shop", "owned": ["turbo"], "money": 2100},
 	"pause": {"truck": "turbo", "road": 3, "at": 0.45, "clock": 9.0, "screen": "pause"},
@@ -89,7 +98,7 @@ func _shoot(shot: String, d: Dictionary, folder: String) -> void:
 	game.sky.rain = d.get("rain", 0.0)
 	game.set_camera(d.get("camera", 0))
 	if d.has("job"):
-		var from := net.site("saman" if d.job != "saman" else "aceros")
+		var from: Site = net.sites.filter(func(s: Site) -> bool: return s.kind == "depot" and s.id != d.job)[0]
 		game.accept_job(JobBoard.make(net, "sugar", from, net.site(d.job), game.truck.spec.capacity))
 		game.load_cargo()
 	game.play()

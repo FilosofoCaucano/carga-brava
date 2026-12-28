@@ -31,6 +31,7 @@ func _initialize() -> void:
 	owner_edge.fill(-1)
 	_pin_roads()
 	_pin_yards()
+	_pin_landmarks()
 	_spread_distance()
 	_relax_and_detail()
 	t.save_baked()
@@ -78,6 +79,16 @@ func _pin_yards() -> void:
 			t.fixed[k] = 1
 			t.heights[k] = pad.y - 0.35
 			t.road_dist[k] = minf(t.road_dist[k], 5.0)
+
+
+## The top of a hill with something on it is flat and as high as the map says.
+func _pin_landmarks() -> void:
+	for mark in RoadData.landmarks:
+		for k in t.nx * t.nz:
+			var at := Vector2(-t.origin.x - (k % t.nx) * Terrain.CELL, t.origin.y + (k / t.nx) * Terrain.CELL)
+			if at.distance_to(mark.at) < 15.0:
+				t.fixed[k] = 1
+				t.heights[k] = mark.y
 
 
 func _spread_distance() -> void:

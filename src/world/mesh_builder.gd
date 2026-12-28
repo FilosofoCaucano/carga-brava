@@ -83,7 +83,7 @@ func leaf(a: Vector3, b: Vector3, c: Vector3, out: Vector3, color: Color) -> voi
 	_v.append(a)
 	_v.append(b)
 	_v.append(c)
-	n = (n + Vector3(0, 0.55, 0)).normalized()
+	n = (n + Vector3(0, 1.1, 0)).normalized()
 	for _i in 3:
 		_n.append(n)
 		_c.append(color)

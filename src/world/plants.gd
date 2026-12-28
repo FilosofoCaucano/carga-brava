@@ -64,7 +64,7 @@ static func _guadua(canes: int) -> ArrayMesh:
 	for i in canes:
 		var a := TAU * i / canes + 0.3
 		var out := Vector3(cos(a), 0, sin(a))
-		var green := MathX.rgb([0x7FA046, 0x6B9140, 0x90AE52][i % 3])
+		var green := MathX.rgb([0x8DB04E, 0x7BA24A, 0x9DBC5C][i % 3])
 		var knee := out * 0.8 + Vector3(0, 5.0 + 0.5 * (i % 3), 0)
 		var tip := out * 2.5 + Vector3(0, 7.4 + 0.6 * (i % 3), 0)
 		b.limb(out * 0.35, knee, 0.1, 0.08, 3, green)
