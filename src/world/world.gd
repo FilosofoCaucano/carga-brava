@@ -12,6 +12,8 @@ const FAR_CELLS := 5               ## Side of those large pieces, in cells.
 const ROAD_PIECE := 56             ## Samples in each piece of road, about 110 m.
 const ROAD_SIGHT := 900.0          ## Further than this they are not drawn.
 const CROP_SIGHT := 260.0
+const TREE_SIGHT := 620.0
+const TREE_DETAIL := 200.0          ## Further than this, trees are drawn with their light mesh.
 const LOADING_SLICE := 100         ## Milliseconds of work between two moves of the loading bar.
 const PLAYING_SLICE := 4           ## The same once the game is on screen: it has to stay smooth.
 
@@ -847,8 +849,7 @@ func show_signals(axis: int, phase: int) -> void:
 # --- Vegetation -------------------------------------------------------------------------------------
 
 func _trees() -> void:
-	var kinds: Array[ArrayMesh] = [_saman(), bush_tree(), palm(), _yarumo(), _fern(), _mangrove()]
-	var spots: Array = [{}, {}, {}, {}, {}, {}]
+	var spots := {}
 	for i in range(0, net.xs.size(), 3):
 		var r := net.roads[net.owners[i]]
 		for side: int in [-1, 1]:
@@ -865,20 +866,23 @@ func _trees() -> void:
 			if y < -1.0:
 				continue
 			var pick := _rng.randf()
-			var kind := 1
+			var kind := "mango"
 			if place == "mist":
-				kind = 3 if pick < 0.3 else (4 if pick < 0.72 else 1)
+				kind = "yarumo" if pick < 0.3 else ("fern" if pick < 0.72 else "mango")
 			elif place == "coast":
-				kind = 5 if pick < 0.35 and absf(d) > 16.0 else (2 if pick < 0.85 else 4)
+				kind = "mangrove" if pick < 0.35 and absf(d) > 16.0 else ("palm" if pick < 0.85 else "fern")
 			elif y < 25.0:
-				kind = 0 if pick < 0.35 else (2 if pick > 0.86 else 1)
+				kind = "saman" if pick < 0.33 else ("guayacan" if pick < 0.43 else ("guadua" if pick < 0.5 else ("palm" if pick > 0.86 else "mango")))
+			else:
+				kind = "guadua" if pick < 0.2 else ("guayacan" if pick < 0.29 else ("yarumo" if pick > 0.9 else "mango"))
 			var size := _rng.randf_range(0.75, 1.35)
 			var t := frame(x, y - 0.2, z, _rng.randf() * TAU)
-			_bucket(spots[kind], x, z).append(Transform3D(t.basis.scaled(Vector3.ONE * size), t.origin))
+			_bucket(spots.get_or_add(kind, {}), x, z).append(Transform3D(t.basis.scaled(Vector3.ONE * size), t.origin))
 			if _hit.dist < 16.0:
 				obstacles.add_circle(x, z, 0.35 * size)
-	for k in kinds.size():
-		_scatter(kinds[k], spots[k], 620.0, true)
+	for kind: String in spots:
+		for cell: Vector2i in spots[kind]:
+			plant_trees(kind, spots[kind][cell], TREE_SIGHT)
 
 
 func _crops_piece(r: RoadSegment, start: int) -> void:
@@ -925,107 +929,40 @@ func _bucket(spots: Dictionary, x: float, z: float) -> Array:
 	return spots.get_or_add(Vector2i(floori(x / 160.0), floori(z / 160.0)), [])
 
 
-func _scatter(mesh: ArrayMesh, spots: Dictionary, distance: float, shadows: bool) -> void:
-	for cell: Vector2i in spots:
-		plant(mesh, spots[cell], distance, shadows)
+## The same trees twice: the real ones near the camera and the light ones further away, which cast no shadow.
+func plant_trees(kind: String, list: Array, distance: float) -> void:
+	if not _plants.has(kind):
+		_plants[kind] = Plants.pair(kind)
+	plant(_plants[kind][0], list, minf(distance, TREE_DETAIL), true, 0.0, true)
+	if distance > TREE_DETAIL:
+		plant(_plants[kind][1], list, distance, false, TREE_DETAIL, true)
 
 
 ## Many copies of the same plant, drawn in one go.
-func plant(mesh: ArrayMesh, list: Array, distance: float, shadows: bool) -> void:
+## `from`: distance at which they start to be seen. `tinted`: each one gets its own shade of green.
+func plant(mesh: ArrayMesh, list: Array, distance: float, shadows: bool, from := 0.0, tinted := false) -> void:
 	var mid: Vector3 = list[list.size() / 2].origin
 	var mm := MultiMesh.new()
 	mm.transform_format = MultiMesh.TRANSFORM_3D
+	mm.use_colors = tinted
 	mm.mesh = mesh
 	mm.instance_count = list.size()
 	for i in list.size():
 		var t: Transform3D = list[i]
+		if tinted:
+			var shade := fposmod(t.origin.x * 0.37 + t.origin.z * 0.61, 1.0)
+			mm.set_instance_color(i, Color(0.84 + 0.16 * shade, 0.88 + 0.12 * shade, 0.92 - 0.14 * shade))
 		t.origin -= mid
 		mm.set_instance_transform(i, t)
 	var node := MultiMeshInstance3D.new()
 	node.multimesh = mm
 	node.material_override = _solid
 	node.position = mid
+	node.visibility_range_begin = from
 	node.visibility_range_end = distance
 	node.cast_shadow = GeometryInstance3D.SHADOW_CASTING_SETTING_ON if shadows \
 		else GeometryInstance3D.SHADOW_CASTING_SETTING_OFF
 	add_child(node)
-
-
-## Samán: the wide umbrella tree of the Cauca valley.
-func _saman() -> ArrayMesh:
-	var b := MeshBuilder.new()
-	var t := Transform3D()
-	b.prism(t, Vector3.ZERO, 3.6, 0.45, 0.3, 5, MathX.rgb(0x6B4F37))
-	b.prism(t, Vector3(0, 3.2, 0), 1.5, 2.0, 5.2, 8, MathX.rgb(0x3F7A3A))
-	b.prism(t, Vector3(0, 4.7, 0), 1.5, 5.2, 2.6, 8, MathX.rgb(0x5B9A45))
-	return b.mesh()
-
-
-func bush_tree() -> ArrayMesh:
-	var b := MeshBuilder.new()
-	var t := Transform3D()
-	b.prism(t, Vector3.ZERO, 2.2, 0.24, 0.18, 5, MathX.rgb(0x6B4F37))
-	b.prism(t, Vector3(0, 1.8, 0), 1.3, 1.0, 1.9, 6, MathX.rgb(0x35703A))
-	b.prism(t, Vector3(0, 3.1, 0), 1.9, 1.9, 0.6, 6, MathX.rgb(0x4B8A3A))
-	return b.mesh()
-
-
-func palm() -> ArrayMesh:
-	var b := MeshBuilder.new()
-	b.prism(Transform3D(), Vector3.ZERO, 8.0, 0.24, 0.15, 5, MathX.rgb(0x9A8767))
-	for i in 7:
-		var turn := Transform3D(Basis(Vector3.UP, TAU * i / 7.0), Vector3(0, 8.0, 0))
-		var root := turn * Vector3.ZERO
-		var mid_l := turn * Vector3(-0.35, 0.5, 1.4)
-		var mid_r := turn * Vector3(0.35, 0.5, 1.4)
-		var end := turn * Vector3(0, -0.9, 3.0)
-		var green := MathX.rgb(0x4C8F3F)
-		b.quad(root, mid_l, end, mid_r, green)
-		b.quad(mid_r, end, mid_l, root, green.darkened(0.2))
-	return b.mesh()
-
-
-## Yarumo: thin white trunk and silver leaves that shine in the mist.
-func _yarumo() -> ArrayMesh:
-	var b := MeshBuilder.new()
-	b.prism(Transform3D(), Vector3.ZERO, 7.4, 0.22, 0.14, 5, MathX.rgb(0xC9CBBE))
-	for i in 9:
-		var level := i / 3
-		var turn := Transform3D(Basis(Vector3.UP, TAU * i / 3.0 + level * 0.7), Vector3(0, 5.4 + level * 1.0, 0))
-		var silver := MathX.rgb([0xDCE6DA, 0xBFD2BE, 0xEDF2E8][i % 3])
-		var tip := turn * Vector3(0, 0.5, 2.7 - level * 0.4)
-		var left := turn * Vector3(-0.95, 0.75, 1.3)
-		var right := turn * Vector3(0.95, 0.75, 1.3)
-		var root := turn * Vector3.ZERO
-		b.quad(root, left, tip, right, silver)
-		b.quad(right, tip, left, root, MathX.rgb(0x5E9A5E))
-	return b.mesh()
-
-
-func _fern() -> ArrayMesh:
-	var b := MeshBuilder.new()
-	b.prism(Transform3D(), Vector3.ZERO, 3.0, 0.2, 0.16, 5, MathX.rgb(0x4B3A2A))
-	for i in 8:
-		var turn := Transform3D(Basis(Vector3.UP, TAU * i / 8.0), Vector3(0, 3.0, 0))
-		var green := MathX.rgb([0x2F8A4A, 0x46A058][i % 2])
-		var root := turn * Vector3.ZERO
-		var left := turn * Vector3(-0.42, 0.55, 1.1)
-		var right := turn * Vector3(0.42, 0.55, 1.1)
-		var end := turn * Vector3(0, -0.35, 2.4)
-		b.quad(root, left, end, right, green)
-		b.quad(right, end, left, root, green.darkened(0.2))
-	return b.mesh()
-
-
-func _mangrove() -> ArrayMesh:
-	var b := MeshBuilder.new()
-	for i in 5:
-		var a := TAU * i / 5.0
-		_beam(b, Transform3D(Basis(Vector3.UP, a), Vector3.ZERO), Vector3(0, 1.9, 0), Vector3(0, -0.4, 1.5), 0.16, MathX.rgb(0x6B4B38))
-	b.prism(Transform3D(), Vector3(0, 1.7, 0), 1.4, 0.24, 0.2, 5, MathX.rgb(0x6B4B38))
-	b.prism(Transform3D(), Vector3(0, 2.7, 0), 1.2, 1.3, 2.4, 7, MathX.rgb(0x2B6E45))
-	b.prism(Transform3D(), Vector3(0, 3.9, 0), 1.3, 2.4, 0.9, 7, MathX.rgb(0x3F8A50))
-	return b.mesh()
 
 
 ## One post of a trellis with its bunches: rows of them make the vineyard.
@@ -1079,10 +1016,4 @@ func _cane() -> ArrayMesh:
 
 
 func _coffee() -> ArrayMesh:
-	var b := MeshBuilder.new()
-	b.prism(Transform3D(), Vector3.ZERO, 0.8, 0.5, 0.95, 6, MathX.rgb(0x1F5B2E))
-	b.prism(Transform3D(), Vector3(0, 0.8, 0), 0.8, 0.95, 0.35, 6, MathX.rgb(0x2B7038))
-	for i in 4:
-		var a := TAU * i / 4.0 + 0.4
-		b.box(Transform3D(), Vector3(cos(a) * 0.86, 0.9, sin(a) * 0.86), Vector3.ONE * 0.16, MathX.rgb(0xC8322B))
-	return b.mesh()
+	return Plants.coffee()

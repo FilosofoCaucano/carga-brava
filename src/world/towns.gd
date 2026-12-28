@@ -324,7 +324,7 @@ func _garden(piece: TownKit.Piece, data: Dictionary, t: Transform3D) -> void:
 		if rng.randf() < 0.5:
 			TownKit.person(piece.detail, World.frame(x + sin(turn) * 0.95, ground, z + cos(turn) * 0.95, turn + PI), rng)
 	if trees:
-		_world.plant(_world.palm() if data.get("palms", false) else _world.bush_tree(), trees, SIGHT, true)
+		_world.plant_trees("palm" if data.get("palms", false) else "mango", trees, SIGHT)
 
 
 # --- Farms ------------------------------------------------------------------------------------------
